@@ -46,5 +46,4 @@ const js = ['tour-data', 'viewer', 'tour', 'building', 'kiosk'].map(f => `  <scr
 const html = text('index.html').replace('  <!-- build:css -->', () => css).replace('  <!-- build:js -->', () => js);
 writeFileSync(out('index.html'), html);
 writeFileSync(out('.nojekyll'), '');
-writeFileSync(out('CNAME'), 'tour.hubitstudio.com\n');          // the website's own address
 console.log(`docs/  ${used.length} places, ${sharp.length} of them full size`);
