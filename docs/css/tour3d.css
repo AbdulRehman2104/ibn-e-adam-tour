@@ -438,11 +438,13 @@ body.kiosk {
   .k-hero { display: contents; }
   .k-hero h1 { order: 1; max-width: none; margin-top: clamp(0.875rem, 2.4vh, 2.75rem); font-size: clamp(2.5rem, 9.6vw, 8rem); }
   .k-sub { order: 2; margin-top: 0.75rem; max-width: none; font-size: clamp(1rem, 2.3vw, 1.75rem); }
-  .k-stage { order: 3; flex: 1; min-height: 9.375rem; margin: 0; }
+  .k-stage { order: 3; flex: 1; min-height: 9.375rem; margin: clamp(1rem, 2.2vh, 2.75rem) 0 0; }   /* the roof stays clear of the text */
   .k-floors { order: 4; transform: none; gap: clamp(0.5625rem, 1vh, 1rem); }
   .k-cta { order: 5; margin-top: clamp(1rem, 2vh, 2.125rem); }
   .k-cta .k-btn { flex: 1; }
   .k-home.opening .k-floors { transform: translateY(5rem); }
+  .k-hero > * { transition: opacity .45s; }
+  .k-home.opening .k-hero > * { opacity: 0; }          /* the hero box itself is not drawn here, so its parts fade */
   .k-floor { height: clamp(3.625rem, 7.4vh, 8rem); }
   .k-floor.hot { transform: none; }
   .k-floor-num { width: clamp(3.5rem, 10vw, 7.25rem); font-size: clamp(1.75rem, 5vw, 3.75rem); }
