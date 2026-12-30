@@ -89,7 +89,8 @@
   var building = null;
   var LITE = !!window.TOUR_LITE, rising = false;            // phones: the home screen is there at once, the building rises a moment later
   if (LITE) body.classList.add('k-lite', 'k-plain');
-  function makeBuilding() {
+  var losses = 0, lostAt = 0, unfold = null;                            // unfold: what still has to happen when a floor is being opened
+  function makeBuilding(again) {
     if (!window.Building3D || /[?&#]no3d\b/.test(location.search + location.hash)) { useBuilding(null); return; }
     // a few places of the floor, spread over all of it, for the pictures on the back wall
     var some = function (list, n) { return list.length <= n ? list : Array.from({ length: n }, function (_, i) { return list[Math.round((i + .5) * list.length / n - .5)]; }); };
@@ -100,23 +101,43 @@
       still: STILL,
       lite: LITE
     };
-    if (!LITE) { useBuilding(window.Building3D.create($('kBuilding'), how)); return; }
+    if (!LITE && !again) { useBuilding(window.Building3D.create($('kBuilding'), how)); return; }
     rising = true;
+    body.classList.add('k-rises');
+    var gone = false, canvas = $('kBuilding');
+    canvas.addEventListener('webglcontextlost', function (e) { e.preventDefault(); gone = true; });
     var mark = el('div', 'k-rising'), sign = document.querySelector('#boot svg');
     if (sign) mark.appendChild(sign.cloneNode(true));
     $('kStage').appendChild(mark);
-    $('kBuilding').classList.add('waits');
-    window.Building3D.build($('kBuilding'), how, function () { return atHome && !leaving && !document.querySelector('.boot:not(.done)') && !document.hidden; }, function (b) {
+    canvas.classList.add('waits');
+    window.Building3D.build(canvas, how, function () { return atHome && !leaving && !document.querySelector('.boot:not(.done)') && !document.hidden; }, function (b) {
       rising = false;
       mark.classList.add('done'); setTimeout(function () { mark.remove(); }, 500);
+      if (gone) { buildingLost(); return; }
+      body.classList.remove('k-rises');
       useBuilding(b);
       if (b && atHome) { b.start(); measureHome(); }
     });
   }
 
+  // Phones take the graphics memory away while the visitor is in another app: the building is made once more, on a new canvas
+  function buildingLost() {
+    if (building) building.stop();
+    building = window.Kiosk ? window.Kiosk.building = null : null;
+    $('kLines').classList.remove('show');
+    if (unfold) unfold();
+    if (Date.now() - lostAt > 60000) losses = 0;             // only losses shortly after one another count
+    lostAt = Date.now();
+    if (++losses > 4) { useBuilding(null); if (viewer.setPaused) viewer.setPaused(false); if (viewer.begin) viewer.begin(); return; }     // it keeps happening: the photo is the background
+    var old = $('kBuilding');
+    old.replaceWith(old.cloneNode(false));
+    makeBuilding(true);
+  }
+
   // Lines between the floors of the model and their buttons
   var lines = [];
   function drawLinesOnce() {
+    if (lines.length) return;
     floors.forEach(function (f, i) {
       var g = svg('g', { 'class': 'k-line' + (f.scenes.length ? '' : ' soon') }, $('kLines'));
       lines[i] = { g: g, path: svg('path', {}, g), dot: svg('circle', { r: 5 }, g), tag: svg('g', { 'class': 'k-tag' }, g) };
@@ -180,7 +201,7 @@
     building.on('frame', drawLines);
     building.on('pick', chooseFloor);
     building.on('hover', function (i) { if (!leaving) focusFloor(i, i >= 0); });
-    building.on('lost', function () { building.stop(); building = null; body.classList.add('k-no3d'); viewer.setPaused && viewer.setPaused(false); viewer.begin && viewer.begin(); });
+    building.on('lost', buildingLost);
   }
   makeBuilding();
   window.addEventListener('resize', function () { if (building) building.resize(); measureHome(); });
@@ -218,7 +239,8 @@
 
   function showHome() {
     if (atHome) return;
-    atHome = true; leaving = false;
+    atHome = true; leaving = false; trip++;
+    flashOff();
     app.stopAutoTour();
     app.closeInfo();
     body.classList.remove('k-leaving');
@@ -247,20 +269,36 @@
   /* ------------------------------------------------------------------
    * 2. Going to a floor
    * ------------------------------------------------------------------ */
-  var flashTimer;
-  function flash(f) {
+  // The name of the floor covers the change. It stays until the new photo is there, so no black screen and no old place shows through
+  var flashTimer, flashFrom = 0, flashFor = null;
+  function flash(f, id) {
+    flashFor = id;
     $('kFlashNum').textContent = liftLabel(f, floors.indexOf(f));
     $('kFlashName').textContent = f.name;
     $('kFlashSub').textContent = f.subtitle || '';
     var logo = $('kFlashLogo');
-    if (f.logo) { logo.src = f.logo; logo.hidden = false; } else logo.hidden = true;
+    logo.hidden = !f.logo;
+    if (f.logo && logo.getAttribute('src') !== f.logo) { logo.classList.remove('here'); logo.src = f.logo; }     // its white plate shows up together with the picture
     var box = $('kFlash');
+    box.classList.remove('slow');
     box.classList.add('show');
+    flashFrom = Date.now();
     clearTimeout(flashTimer);
-    flashTimer = setTimeout(function () { box.classList.remove('show'); }, 1150);
+    flashTimer = setTimeout(function () { box.classList.add('slow'); flashTimer = setTimeout(flashOff, 14000); }, 1300);
   }
+  function flashOff() {
+    var box = $('kFlash');
+    if (!box.classList.contains('show')) return;
+    clearTimeout(flashTimer);
+    flashTimer = setTimeout(function () { box.classList.remove('show'); }, Math.max(120, 1000 - (Date.now() - flashFrom)));
+  }
+  $('kFlashLogo').addEventListener('load', function () { this.classList.add('here'); });
+  setTimeout(function () { floors.forEach(function (f) { if (f.logo) new Image().src = f.logo; }); }, 6000);        // at hand before it is needed
+  viewer.on('load', function (id) { if (id === flashFor) flashOff(); });
+  viewer.on('error', flashOff);
 
   function land(target, then) {
+    if (viewer.covered) viewer.covered();                    // the home screen or the name of the floor is in front
     if (viewer.swoopTo) viewer.swoopTo(target, STILL ? 1 : 2600);
     else if (app.currentScene() !== target) app.go(target);
     updateFloorUI(target);
@@ -268,6 +306,7 @@
     else if (!hintShown) { hintShown = true; setTimeout(app.showHint, 3000); }
   }
 
+  var trip = 0;                                              // newest floor that was asked for
   function enterFloor(f, then) {
     if (!f.scenes.length) { toast(floorLine(f) + ': 360° photos are coming soon'); return; }
     var target = f.firstScene || f.scenes[0].id;
@@ -278,18 +317,21 @@
       // The opened floor stays on the screen until its first photo is ready, so no other place shows through
       var wait = viewer.preload ? 2 : 1, step = function () {
         if (--wait) return;
-        clearTimeout(late);
+        clearTimeout(late); unfold = null;
         hideHome();
         land(target, then);
         setTimeout(function () { $('home').classList.remove('opening'); }, 700);
       }, late = setTimeout(function () { if (wait > 0) { wait = 1; step(); } }, 12000);
+      unfold = step;
       if (viewer.preload) viewer.preload(target, step);
       building.open(floors.indexOf(f), step);
       return;
     }
     hideHome();
-    flash(f);
-    setTimeout(function () { land(target, then); }, 420);
+    flash(f, target);
+    var mine = ++trip, left = viewer.preload ? 2 : 1, arrive = function () { if (!--left && mine === trip && !atHome) land(target, then); };
+    setTimeout(arrive, 420);                                 // the name covers the screen by then
+    if (viewer.preload) viewer.preload(target, arrive);
   }
 
   /* ---------- floors: one small slab each ---------- */
@@ -325,7 +367,15 @@
    * 3. Both sides of the screen
    * ------------------------------------------------------------------ */
   var small = null;
+  // Phones: both lists are closed when a place opens, so they are made after the landing, or at once when somebody opens them
+  var listJob = null, listTimer = 0;
+  function makeLists() {
+    clearTimeout(listTimer);
+    var job = listJob; listJob = null;
+    if (job) job();
+  }
   function panels(places, cards) {
+    if (places || cards) makeLists();
     body.classList.toggle('k-places-open', places);
     body.classList.toggle('k-cards-open', cards);
     sidesMoved();
@@ -456,14 +506,28 @@
   var sideTimer;
   function sidesMoved() { clearTimeout(sideTimer); sideTimer = setTimeout(measureSides, 620); }
   var gliding = 0, lastClear = 0;
+  // Asking the browser where something stands is slow, and this runs on every picture while the view turns. So the shape of a
+  // marker is measured once for each size it takes; where it stands comes from the viewer. In flight the markers are hidden.
+  var signs = document.querySelector('.tv-hotspots'), ruler = null, sizeRound = 0;
+  function newRuler() { ruler = null; sizeRound++; }
+  window.addEventListener('resize', newRuler);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(newRuler);
   function keepClear() {
-    var rem = parseFloat(getComputedStyle(root).fontSize) || 16, W = window.innerWidth, gap = 8, all = [], taken = [];
+    if (signs && signs.classList.contains('tv-moving')) { cancelAnimationFrame(gliding); return; }
+    if (!ruler) ruler = { rem: parseFloat(getComputedStyle(root).fontSize) || 16, W: window.innerWidth };
+    var rem = ruler.rem, W = ruler.W, gap = 8, all = [], taken = [], round = sizeRound + (isOpen('planet') ? 'p' : '');
     var sides = isOpen('touring') ? [] : covers.filter(function (c) { return !(c.cards && isOpen('planet')); });
     // where every marker and its name stand by themselves (all reading first, then all writing)
     document.querySelectorAll('.tv-hotspots > .hs').forEach(function (s) {
-      var o = s.querySelector('.hs-obj'), l = s.querySelector('.hs-label');
-      if (!o || !l || s.style.visibility !== 'visible') return;                                          // not placed yet, or outside the picture
-      var q = l.getBoundingClientRect(), half = l.offsetWidth / 2, h = l.offsetHeight, r = o.offsetWidth / 2, x = q.left + half - (s.push || 0) - (s.nudge || 0), b = q.bottom - (s.rise || 0), y = b + 1.25 * rem + r;
+      if (s.style.visibility !== 'visible') return;                                                      // not placed yet, or outside the picture
+      var key = round + s.style.getPropertyValue('--size'), a = s.shape;
+      if (!a || a.key !== key) {
+        var o = s.querySelector('.hs-obj'), l = s.querySelector('.hs-label');
+        if (!o || !l) return;
+        var q = l.getBoundingClientRect(), hw = l.offsetWidth / 2;
+        a = s.shape = { key: key, half: hw, h: l.offsetHeight, r: o.offsetWidth / 2, x: q.left + hw - (s.push || 0) - (s.nudge || 0) - s.atX, b: q.bottom - (s.rise || 0) - s.atY };
+      }
+      var half = a.half, h = a.h, r = a.r, x = a.x + s.atX, b = a.b + s.atY, y = b + 1.25 * rem + r;
       all.push({ s: s, half: half, h: h, r: r, b: b, x: x, y: y, push: 0, behind: false, floor: !/hs-(wall|info)/.test(s.className) });
     });
     // two markers on top of each other move apart, each by half of what is missing (and never far from their real spot)
@@ -534,6 +598,7 @@
   viewer.on('viewchange', function () { if (!atHome) keepClear(); });
   function light(n, on) { var s = spotOf(n); if (s) s.classList.toggle('near', on); }
   app.onInfo(function (h) {
+    if (h) makeLists();
     if (h && !openedFor) wasOpen = isOpen('k-cards-open');
     openedFor = h;
     cards.forEach(function (c) { c.b.hidden = c.h === h; });
@@ -575,26 +640,31 @@
   /* ------------------------------------------------------------------
    * 5. Keeping everything in step with the current place
    * ------------------------------------------------------------------ */
+  var roomsOf = null;                                        // floor the list of places was made for
   function updateFloorUI(sceneId) {
     var f = floorOf(sceneId);
     if (!f) return;
     if (f !== currentFloor) {
       var walkedIn = currentFloor && !atHome && !leaving && !$('kFlash').classList.contains('show') && !body.classList.contains('k-leaving');
       currentFloor = f;
-      buildRooms(f);
       lift.querySelectorAll('.k-lift-btn').forEach(function (b) {
         b.classList.toggle('active', b.getAttribute('data-floor') === String(floors.indexOf(f)));
       });
-      if (walkedIn) flash(f);
+      if (walkedIn) { flash(f, sceneId); if (viewer.covered) viewer.covered(); }
     }
-    strip.querySelectorAll('.k-room').forEach(function (b) {
-      var on = b.getAttribute('data-id') === sceneId;
-      b.classList.toggle('active', on);
-      if (on) strip.scrollTo({ top: b.offsetTop + b.offsetHeight / 2 - strip.clientHeight / 2, behavior: STILL ? 'auto' : 'smooth' });
-    });
+    listJob = function () {
+      if (roomsOf !== f) { roomsOf = f; buildRooms(f); }
+      strip.querySelectorAll('.k-room').forEach(function (b) {
+        var on = b.getAttribute('data-id') === sceneId;
+        b.classList.toggle('active', on);
+        if (on) strip.scrollTo({ top: b.offsetTop + b.offsetHeight / 2 - strip.clientHeight / 2, behavior: STILL ? 'auto' : 'smooth' });
+      });
+      buildCards(sceneId);
+    };
+    clearTimeout(listTimer);
+    if (LITE && small && !isOpen('k-places-open') && !isOpen('k-cards-open')) listTimer = setTimeout(makeLists, 3200); else makeLists();
     $('chipPark').textContent = floorLine(f);
     buildRadar(sceneId);
-    buildCards(sceneId);
   }
 
   // Guided tour: the controls step back, a caption and a progress bar take over

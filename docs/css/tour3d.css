@@ -533,6 +533,7 @@ body.kiosk {
 .k-small .k-cards { top: 30%; bottom: calc(var(--dock) + .5rem); justify-content: flex-end; width: min(calc(20rem + var(--pad)), 100%); }
 .k-small .k-radar { right: auto; left: var(--pad); bottom: calc(var(--dock) + 1.25rem); width: 5rem; }
 .k-small .zoom-ctrl { right: var(--pad); bottom: calc(var(--dock) + 1.25rem); }
+.kiosk.k-small.k-tall .hint { top: 68%; }                      /* below the signs, above the compass */
 .k-small.k-places-open .k-radar, .k-small.k-cards-open .zoom-ctrl, .k-small.k-places-open .hint, .k-small.k-cards-open .hint { opacity: 0; }
 @media (max-height: 560px) {
   .kiosk .k-side { max-height: calc(100% - var(--dock) - 2rem); }
@@ -569,11 +570,17 @@ body.kiosk {
   background: var(--deep); opacity: 0; pointer-events: none; transition: opacity .35s;
 }
 .kiosk .k-flash.show { opacity: 1; }
-.k-flash-logo { height: 5.25rem; margin-bottom: 1.625rem; padding: 0.6875rem 1.125rem; border-radius: 1rem; background: #fff; }
+.k-flash-logo { height: 5.25rem; margin-bottom: 1.625rem; padding: 0.6875rem 1.125rem; border-radius: 1rem; background: #fff; opacity: 0; transition: opacity .2s; }
+.k-flash-logo.here { opacity: 1; }
 #kFlashNum { display: grid; place-items: center; width: 8.25rem; height: 8.25rem; margin-bottom: 1.5rem; border-radius: 2.125rem; background: var(--accent-glass); color: var(--accent-ink); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), 0 1.25rem 3.5rem color-mix(in srgb, var(--accent) 50%, transparent); font-family: var(--display); font-weight: 800; font-size: 5.125rem; }
 #kFlashName { font-family: var(--display); font-weight: 800; font-size: clamp(2.375rem, 4.6vw, 4.5rem); letter-spacing: -.03em; line-height: 1.1; }
 #kFlashSub { font-size: 1.375rem; color: var(--muted); }
 .k-flash.show #kFlashNum { animation: drop .5s cubic-bezier(.2, .9, .25, 1); }
+.kiosk .k-flash::after {                                       /* a slow connection: the name stays and shows that something is happening */
+  content: ''; width: 1.75rem; height: 1.75rem; margin-top: 1.75rem; border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, .2); border-top-color: #fff; opacity: 0; transition: opacity .3s;
+}
+.kiosk .k-flash.slow::after { opacity: 1; animation: tv-spin .8s linear infinite; }
 @keyframes drop { from { transform: perspective(37.5rem) translateY(-4.375rem) rotateX(50deg); } }
 
 /* ---------- edit mode ---------- */
@@ -666,7 +673,7 @@ body.kiosk {
  * ============================================================ */
 .k-lite { --glass-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 0.1875rem 0.5rem rgba(4, 15, 36, .34); }
 .k-lite .k-stage { position: relative; }
-.kiosk.k-lite:not(.k-no3d) .k-home { background: linear-gradient(#0a2147, #1b3a6c 34%, #0b2146 50%, var(--deep)); }
+.kiosk.k-lite:not(.k-no3d) .k-home, .kiosk.k-rises .k-home { background: linear-gradient(#0a2147, #1b3a6c 34%, #0b2146 50%, var(--deep)); }
 .k-lite .k-building { transition: opacity .6s; }
 .k-building.waits { opacity: 0; }
 .k-rising { position: absolute; inset: 0; display: grid; place-items: center; transition: opacity .4s; }

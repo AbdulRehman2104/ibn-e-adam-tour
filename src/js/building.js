@@ -677,7 +677,8 @@
     (function go() {
       if (!may()) { setTimeout(go, 100); return; }
       var began = performance.now(), s;
-      do s = g.next(); while (!s.done && !s.value && performance.now() - began < 10);      // a step that gives true is waiting for the graphics card
+      try { do s = g.next(); while (!s.done && !s.value && performance.now() - began < 10); }      // a step that gives true is waiting for the graphics card
+      catch (e) { s = { done: true, value: null }; }                                             // the graphics memory was taken away in the middle of it
       if (s.done) done(s.value); else requestAnimationFrame(function () { setTimeout(go, 0); });
     })();
   }

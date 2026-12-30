@@ -31,7 +31,7 @@ html, body {
   -webkit-tap-highlight-color: transparent;
 }
 #app { position: fixed; inset: 0; }
-#panorama { position: absolute; inset: 0; }
+#panorama { position: absolute; inset: 0; background: #071a38; }
 
 button { font: inherit; color: inherit; }
 [hidden] { display: none !important; }

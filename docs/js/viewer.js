@@ -130,7 +130,8 @@
       if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
       return s;
     }
-    if (gl) {
+    var U = {}, maxTex = 0, aniso = null;
+    function glStart() {
     var prog = gl.createProgram();
     gl.attachShader(prog, compile(gl.VERTEX_SHADER, isGL2 ? VS2 : VS1));
     gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, fragSrc(isGL2)));
@@ -142,13 +143,13 @@
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-    var U = {};
     ['tex', 'yaw', 'pitch', 'fx', 'fy', 'alpha', 'mode', 'pfx', 'pfy', 'nadir', 'persp', 'lod', 'off', 'room', 'hd', 'hdMix'].forEach(function (n) { U[n] = gl.getUniformLocation(prog, n); });
-    gl.uniform1i(U.tex, 0);
+    gl.uniform1i(U.tex, 0); gl.uniform1i(U.hd, 1);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-    var maxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE);
-    var aniso = gl.getExtension('EXT_texture_filter_anisotropic') || gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic');
+    maxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+    aniso = gl.getExtension('EXT_texture_filter_anisotropic') || gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic');
     }
+    if (gl) glStart();
 
     function makeTexture(img) {
       var src = img, w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
@@ -177,6 +178,60 @@
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
       t._w = src.width || w;
       return t;
+    }
+
+    // ---------- when the device takes the graphics memory away ----------
+    // Phones do this when the visitor was in another app for a while. The view waits, starts again by itself and
+    // stands where it stood. If the device does not give the memory back, a new drawing surface takes its place.
+    var lost = false, waiting = [], lostTimer = 0;
+    function whenReady(fn) { if (lost) waiting.push(fn); else fn(); }
+    function watchCanvas(c) {
+      c.addEventListener('webglcontextlost', function (e) { e.preventDefault(); if (c === canvas) glLost(); });
+      c.addEventListener('webglcontextrestored', function () { if (c === canvas && lost) glBack(); });
+    }
+    if (gl) watchCanvas(canvas);
+    function glLost() {
+      if (lost) return;
+      lost = true;
+      textures = {}; texOrder = []; hd.tex = null; hdDrop();
+      prev = null; fading = false;
+      canvas.style.visibility = 'hidden';
+      moving = true; layer.classList.add('tv-moving');
+      clearTimeout(loaderTimer); loaderTimer = setTimeout(function () { loader.hidden = false; }, 250);
+      var waited = 0;
+      clearInterval(lostTimer);
+      lostTimer = setInterval(function () {
+        if (document.hidden) { waited = 0; return; }
+        if (++waited < 3) return;
+        waited = -8;                                         // still nothing: try once more in a few seconds
+        var c = canvas.cloneNode(false), g = null;
+        try { g = c.getContext(isGL2 ? 'webgl2' : 'webgl', ctxOpts); } catch (err) { g = null; }
+        if (!g || g.isContextLost()) { showError('The 360° view stopped. Please open this page again.'); return; }
+        el.replaceChild(c, canvas); canvas = c; gl = g;
+        watchCanvas(c); glBack();
+      }, 500);
+    }
+    function glBack() {
+      clearInterval(lostTimer);
+      try { glStart(); } catch (err) { return; }             // taken away again already
+      lost = false;
+      errBox.hidden = true; clearTimeout(loaderTimer); loader.hidden = true;
+      canvas.style.visibility = '';
+      resize();
+      var w = waiting; waiting = [];
+      w.forEach(function (fn) { fn(); });
+      showAgain();
+    }
+    function showAgain() {                                   // the photo of the place we are in, once more
+      if (lost || paused || !currentId || textures[currentId]) return;
+      var id = currentId;
+      need(id, function (e) {
+        whenReady(function () {
+          if (e.error || id !== currentId || textures[id]) return;
+          if (!images[id]) { showAgain(); return; }
+          upload(id); dirty = true;
+        });
+      });
     }
 
     // ---------- images & textures ----------
@@ -284,7 +339,6 @@
       var small = navigator.deviceMemory && navigator.deviceMemory <= (LITE ? 2 : 4);      // little memory: 8192 wide instead of 11904 (phones: 4096 instead of 5952)
       hd.w = Math.min(HDINFO.w, Math.floor(maxTex / HDINFO.cols), small ? 1024 : 1e9);
       hd.h = Math.round(HDINFO.h * hd.w / HDINFO.w);
-      gl.uniform1i(U.hd, 1);
     }
     function hdDrop() { hd.run++; hd.id = null; hd.mix = 0; hd.busy = false; }
     function hdLoad(id) {
@@ -339,7 +393,7 @@
           r[1].close(); left--;
         }
         if (!left) {
-          gl.generateMipmap(gl.TEXTURE_2D); hd.id = id; hd.busy = false; hd.since = now();
+          gl.generateMipmap(gl.TEXTURE_2D); hd.id = id; hd.busy = false; hd.since = clock;
         }
         gl.activeTexture(gl.TEXTURE0);
         if (hd.busy) requestAnimationFrame(put);
@@ -350,7 +404,7 @@
     function hdStep(t) {
       if (!currentId) return;
       if (hd.id === currentId) {
-        if (hd.mix < 1) { hd.mix = clamp((t - hd.since) / 350, 0, 1); dirty = true; }
+        if (hd.mix < 1) { hd.mix = clamp((clock - hd.since) / 350, 0, 1); dirty = true; }
       } else if (!hd.busy && !busy && t > hd.look && !(LITE && (fading || (anim && anim.lock)))) {      // phones: not while flying
         hd.look = t + 250; hdLoad(currentId);
       }
@@ -367,6 +421,7 @@
     var lastInteract = 0, interacting = false;
     var vel = { yaw: 0, pitch: 0 };
     var dirty = true, W = 1, H = 1;
+    var clock = 0;                            // time for everything that moves: when the device is busy for a moment, movements wait instead of jumping
     var busy = false;                         // a scene change is in progress
     var trip = 0, queued = null;              // newest scene change; room tapped while still walking
     var limitAt = 0;                          // photo with a hidden part: -1 / 1 when the view is at its left / right end
@@ -437,11 +492,14 @@
       var dpr = Math.min(window.devicePixelRatio || 1, sharp);
       var cw = el.clientWidth || 1, ch = el.clientHeight || 1;
       W = cw; H = ch;
-      canvas.width = Math.round(cw * dpr); canvas.height = Math.round(ch * dpr);
+      var pw = Math.round(cw * dpr), ph = Math.round(ch * dpr);
+      if (canvas.width !== pw) canvas.width = pw;
+      if (canvas.height !== ph) canvas.height = ph;
       canvas.style.width = cw + 'px'; canvas.style.height = ch + 'px';
-      if (gl) gl.viewport(0, 0, canvas.width, canvas.height);
+      if (gl && !lost) gl.viewport(0, 0, canvas.width, canvas.height);
       if (currentId) clampView();
       dirty = true;
+      if (!paused) draw();                                   // setting the size empties the canvas: paint it again before the screen shows it
     }
     if (window.ResizeObserver) new ResizeObserver(resize).observe(el); else window.addEventListener('resize', resize);
     resize();
@@ -589,13 +647,13 @@
       stage.style.zIndex = z;
       stage.style.visibility = 'visible';
     }
-    function cssDraw(t) {
+    function cssDraw() {
       var showPrev = fading && prev && textures[prev.id] && prev.id !== currentId;
       Object.keys(textures).forEach(function (k) {
         if (k !== currentId && !(showPrev && k === prev.id)) textures[k].style.visibility = 'hidden';
       });
       if (showPrev) placeCube(textures[prev.id], prev, 1, 0);
-      placeCube(textures[currentId], view, showPrev ? ease(clamp((t - fadeStart) / Math.max(1, fadeMs), 0, 1)) : 1, 1);
+      placeCube(textures[currentId], view, showPrev ? ease(clamp((clock - fadeStart) / Math.max(1, fadeMs), 0, 1)) : 1, 1);
     }
 
     // ---------- hotspots ----------
@@ -603,12 +661,16 @@
     function buildHotspots() {
       layer.innerHTML = '';
       hsEls = [];
+      if (!moving && flying()) {                             // arriving by air: the new signs must not show up for a moment before the flight
+        moving = true;
+        layer.style.transition = 'none'; layer.classList.add('tv-moving'); layer.getBoundingClientRect(); layer.style.transition = '';
+      }
       (scenes[currentId].hotSpots || []).forEach(function (hs) {
         var d = document.createElement('div');
         d.className = 'tv-hotspot ' + (hs.cssClass || 'tv-hotspot-default');
         if (hs.createTooltipFunc) hs.createTooltipFunc(d, hs.createTooltipArgs);
         else if (hs.text) d.title = hs.text;
-        d.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+        d.addEventListener('pointerdown', function (e) { e.stopPropagation(); if (hs.sceneId && scenes[hs.sceneId] && !cssMode && !lost) getImage(hs.sceneId); });      // a head start: the photo is on its way before the finger is up
         d.addEventListener('click', function (e) {
           e.stopPropagation();
           if (hs.sceneId) api.walkTo(hs.sceneId, hs);
@@ -628,8 +690,9 @@
       var f = fxfy();
       return [W / 2 + (x / w) / f[0] * W / 2, H / 2 - (y2 / w) / f[1] * H / 2];
     }
+    function flying() { return busy || !!(anim && anim.lock) || !!(view.ox || view.oz) || (view.d > 0.02 && view.d < 0.98); }
     function placeHotspots() {
-      var focal = (W / 2) / fxfy()[0], hide = busy || !!(view.ox || view.oz) || (view.d > 0.02 && view.d < 0.98);
+      var focal = (W / 2) / fxfy()[0], hide = flying();
       if (hide !== moving) { moving = hide; layer.classList.toggle('tv-moving', hide); }
       hsEls.forEach(function (o) {
         // Floor markers lie flat on the floor: their tilt and size follow the real distance.
@@ -646,7 +709,8 @@
         if (!o.w) { o.w = o.el.offsetWidth; o.h = o.el.offsetHeight; }
         if (!s || s[0] < -60 || s[0] > W + 60 || s[1] < -60 || s[1] > H + 60) { o.el.style.visibility = 'hidden'; return; }
         o.el.style.visibility = 'visible';
-        o.el.style.transform = 'translate(' + (s[0] - o.w / 2).toFixed(1) + 'px,' + (s[1] - o.h / 2).toFixed(1) + 'px)';
+        o.el.atX = Math.round((s[0] - o.w / 2) * 10) / 10; o.el.atY = Math.round((s[1] - o.h / 2) * 10) / 10;
+        o.el.style.transform = 'translate(' + o.el.atX + 'px,' + o.el.atY + 'px)';
       });
     }
 
@@ -658,13 +722,34 @@
       pace.ms += (gap - pace.ms) * .06;
       if (++pace.n > 50 && pace.ms > 38) { sharp = Math.max(1, sharp * .76); pace.n = 0; pace.ms = 16; resize(); }
     }
+    function draw() {
+      if (!currentId || !textures[currentId] || lost) return false;
+      dirty = false;
+      if (cssMode) cssDraw(); else {
+        gl.clearColor(0, 0, 0, 1);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        if (fading && prev && textures[prev.id]) {
+          gl.disable(gl.BLEND);
+          drawScene(textures[prev.id], prev, 1, prev.id);
+          gl.enable(gl.BLEND);
+          drawScene(textures[currentId], view, ease(clamp((clock - fadeStart) / Math.max(1, fadeMs), 0, 1)), currentId);
+          gl.disable(gl.BLEND);
+        } else {
+          drawScene(textures[currentId], view, 1, currentId);
+        }
+      }
+      placeHotspots();
+      fire('viewchange', view.yaw, view.pitch, view.hfov);
+      return true;
+    }
     function frame() {
       requestAnimationFrame(frame);               // asked for first: one bad frame must never stop the picture for good
       var t = now(), dt = Math.min(64, t - last); last = t;
       var moved = false;
-      if (paused) return;
+      if (paused || lost) return;
+      clock += dt;
       if (anim) {
-        var k = clamp((t - anim.start) / anim.dur, 0, 1), e = (anim.ease || ease)(k), eo = (anim.easeStep || ease)(k);
+        var k = clamp((clock - anim.start) / anim.dur, 0, 1), e = (anim.ease || ease)(k), eo = (anim.easeStep || ease)(k);
         var A = anim.from, B = anim.to;
         view.yaw = A.yaw + (anim.turn != null ? anim.turn : normYaw(B.yaw - A.yaw)) * e;
         view.pitch = mix(A.pitch, B.pitch, e);
@@ -702,36 +787,18 @@
       }
       if (fading) {
         if (prev && prev.step) {                             // the room we leave keeps moving past us
-          var ps = clamp((t - fadeStart) / Math.max(1, fadeMs), 0, 1), pe = 1 - (1 - ps) * (1 - ps);
+          var ps = clamp((clock - fadeStart) / Math.max(1, fadeMs), 0, 1), pe = 1 - (1 - ps) * (1 - ps);
           prev.ox = mix(prev.step[0], prev.step[2], pe); prev.oz = mix(prev.step[1], prev.step[3], pe);
         }
         if (prev && prev.d > 0.5) prev.yaw = view.yaw + prev.lag;
-        var f = clamp((t - fadeStart) / Math.max(1, fadeMs), 0, 1);
+        var f = clamp((clock - fadeStart) / Math.max(1, fadeMs), 0, 1);
         if (zoomFrom) view.hfov = zoomFrom + (zoomTo - zoomFrom) * ease(f);
         if (f >= 1) { fading = false; prev = null; zoomFrom = 0; }
         moved = true;
       }
       if (hd.ok) hdStep(t);
       if (moved) { clampView(); dirty = true; }
-      if (dirty && currentId && textures[currentId]) {
-        dirty = false;
-        if (cssMode) cssDraw(t); else {
-        gl.clearColor(0, 0, 0, 1);
-        gl.clear(gl.COLOR_BUFFER_BIT);
-        if (fading && prev && textures[prev.id]) {
-          gl.disable(gl.BLEND);
-          drawScene(textures[prev.id], prev, 1, prev.id);
-          gl.enable(gl.BLEND);
-          drawScene(textures[currentId], view, ease(clamp((t - fadeStart) / Math.max(1, fadeMs), 0, 1)), currentId);
-          gl.disable(gl.BLEND);
-        } else {
-          drawScene(textures[currentId], view, 1, currentId);
-        }
-        }
-        placeHotspots();
-        fire('viewchange', view.yaw, view.pitch, view.hfov);
-        if (LITE) keepPace(t);
-      }
+      if (dirty && draw() && LITE) keepPace(t);
     }
     requestAnimationFrame(frame);
 
@@ -746,13 +813,15 @@
       errBox.hidden = true;
       clearTimeout(loaderTimer);
       loaderTimer = setTimeout(function () { loader.hidden = false; }, 180);
-      need(id, function (e) {
+      dirty = true;
+      need(id, function (e) { whenReady(function () {
         if (mine !== trip) return;                           // another room was chosen meanwhile
         clearTimeout(loaderTimer);
         loader.hidden = true;
         busy = false;
         if (e.error) { showError(e.error); return; }
-        var hadScene = !!currentId && !!textures[currentId];
+        var hadScene = !!currentId && !!textures[currentId] && !covered;           // behind a cover the new place is there at once, without the old one shining through
+        covered = false;
         if (hadScene) {
           prev = { id: currentId, yaw: view.yaw, pitch: view.pitch, hfov: view.hfov, d: view.d, ox: view.ox, oz: view.oz };
           if (view.ox || view.oz) prev.step = [view.ox, view.oz, view.ox * 1.6, view.oz * 1.6];
@@ -774,13 +843,13 @@
           var spin = opts.spin == null ? 150 : opts.spin, land = { yaw: view.yaw, pitch: view.pitch, hfov: view.hfov, d: 0 };
           view.yaw = land.yaw - spin; view.pitch = -90; view.hfov = planetHfov(); view.d = 1;
           if (prev) prev.lag = prev.yaw - view.yaw;
-          anim = { from: { yaw: view.yaw, pitch: -90, hfov: view.hfov, d: 1 }, to: land, turn: spin, start: now(), dur: opts.swoop, ease: easeCubic, lock: true };
+          anim = { from: { yaw: view.yaw, pitch: -90, hfov: view.hfov, d: 1 }, to: land, turn: spin, start: clock, dur: opts.swoop, ease: easeCubic, lock: true };
         } else if (opts.walk && !cssMode && !flatInfo(id)) { // walking: start a step behind the camera spot
           view.ox = -0.95 * Math.sin(view.yaw * DEG); view.oz = -0.95 * Math.cos(view.yaw * DEG);
           lookOn(id, prev && prev.id);
         }
         if (hadScene && fadeMs > 0) {
-          fading = true; fadeStart = now();
+          fading = true; fadeStart = clock;
           if (opts.walk && cssMode) { zoomFrom = targetHfov * 0.72; zoomTo = targetHfov; view.hfov = zoomFrom; }
         } else { fading = false; prev = null; }
         clampView();
@@ -790,7 +859,7 @@
         preloadLinks(id);
         fire('load', id);
         if (queued) { var q = queued; queued = null; if (q !== id) setTimeout(function () { api.travelTo(q); }, 350); }
-      });
+      }); });
     }
 
     // After walking in: if no way onward is in view, turn gently towards the next arrow
@@ -804,7 +873,7 @@
       });
       if (best == null) { best = sc.yaw || 0; bd = Math.abs(normYaw(best - view.yaw)); }
       if (bd < 38) return;
-      anim = { from: { yaw: view.yaw, pitch: view.pitch, hfov: view.hfov }, to: { yaw: best, pitch: sc.pitch || 0, hfov: view.hfov }, start: now() + 650, dur: 1100 + bd * 9 };
+      anim = { from: { yaw: view.yaw, pitch: view.pitch, hfov: view.hfov }, to: { yaw: best, pitch: sc.pitch || 0, hfov: view.hfov }, start: clock + 650, dur: 1100 + bd * 9 };
     }
 
     api.loadScene = function (id, pitch, yaw, hfov) {
@@ -816,6 +885,8 @@
     };
 
     // Land in a room from above (used when a floor is opened).
+    var covered = false;
+    api.covered = function () { covered = true; return api; };            // something hides the picture during the next change of place
     api.swoopTo = function (id, ms, spin) {
       if (!scenes[id]) return api;
       anim = null; busy = false; queued = null;
@@ -836,7 +907,7 @@
       fire('scenechange', id);
       ready(id, function () {
         anim = { from: { yaw: view.yaw, pitch: view.pitch, hfov: view.hfov, d: view.d }, to: { yaw: view.yaw, pitch: -90, hfov: planetHfov(), d: 1 },
-                 turn: 50, start: now(), dur: planet ? 60 : 900, ease: easeCubic, lock: true,
+                 turn: 50, start: clock, dur: planet ? 60 : 900, ease: easeCubic, lock: true,
                  done: function () { showScene(id, { swoop: 1700, spin: 70 }); } };
       });
       return api;
@@ -848,13 +919,13 @@
       setPlanet(on); vel.yaw = vel.pitch = 0;
       anim = { from: { yaw: view.yaw, pitch: view.pitch, hfov: view.hfov, d: view.d },
                to: on ? { yaw: view.yaw, pitch: -90, hfov: planetHfov(), d: 1 } : { yaw: sc.yaw || 0, pitch: sc.pitch || 0, hfov: fitHfov(sc.hfov || 100), d: 0 },
-               turn: on ? 60 : null, start: now(), dur: 1700, ease: easeCubic, lock: true };
+               turn: on ? 60 : null, start: clock, dur: 1700, ease: easeCubic, lock: true };
       return api;
     };
     api.isPlanet = function () { return planet; };
     api.canPlanet = function () { return !cssMode; };
     api.isLimited = function (id) { var s = scenes[id || currentId]; return !!(s && s.limit); };
-    api.setPaused = function (on) { if (paused && !on) { last = now(); dirty = true; } paused = on; return api; };
+    api.setPaused = function (on) { if (paused && !on) { last = now(); dirty = true; if (!cssMode) setTimeout(showAgain, 0); } paused = on; return api; };
     api.preload = function (id, cb) { if (scenes[id]) (cb ? need : getImage)(id, function (e) { if (!e.error && (cb || !LITE)) upload(id); if (cb) cb(); }); return api; };
     function setPlanet(on) { if (planet !== on) { planet = on; fire('planet', on); } }
     // Photo downloaded, unpacked and on the graphics card, so the move itself runs smoothly
@@ -862,15 +933,16 @@
       var mine = ++trip;
       clearTimeout(loaderTimer);
       loaderTimer = setTimeout(function () { loader.hidden = false; }, 250);
-      need(id, function (e) {
+      dirty = true;                                          // busy now: the signs step aside before the loading note appears
+      need(id, function (e) { whenReady(function () {
         if (mine !== trip) return;                           // another room was chosen meanwhile
         clearTimeout(loaderTimer); loader.hidden = true;
         if (e.error) { busy = false; showError(e.error); return; }
         upload(id);
         cb();
-      });
+      }); });
     }
-    function upload(id) { if (!cssMode) { try { texFor(id); } catch (err) { /* showScene reports it */ } } }
+    function upload(id) { if (!cssMode && !lost) { try { texFor(id); } catch (err) { /* showScene reports it */ } } }
 
     // Walk towards a hotspot (zoom into the doorway), then cross-fade into the next room.
     api.walkTo = function (id, hs) {
@@ -888,7 +960,7 @@
         anim = {
           from: { yaw: view.yaw, pitch: view.pitch, hfov: view.hfov },
           to: { yaw: hs.yaw, pitch: clamp(hs.pitch * .6, -25, 25), hfov: Math.max(closest(), view.hfov * .6) },
-          start: now(), dur: 520,
+          start: clock, dur: 520,
           done: function () { busy = false; go(); }
         };
         return api;
@@ -900,7 +972,7 @@
         anim = {
           from: { yaw: view.yaw, pitch: view.pitch, hfov: view.hfov, d: view.d, ox: 0, oz: 0 },
           to: { yaw: hs.yaw, pitch: clamp(hs.pitch * .3, -10, 8), hfov: clamp(view.hfov, fitHfov(80), fitHfov(100)), d: 0, ox: Math.sin(a) * step, oz: Math.cos(a) * step },
-          start: now(), dur: 760 + turn * 4, easeStep: easeIn, lock: true,
+          start: clock, dur: 760 + turn * 4, easeStep: easeIn, lock: true,
           done: function () { busy = false; go(); }
         };
       });
@@ -990,7 +1062,8 @@
       else return;
       e.preventDefault(); stopAnims(); clampView(); dirty = true; noteInteraction(); fire('interact');
     });
-    if (gl) canvas.addEventListener('webglcontextlost', function (e) { e.preventDefault(); showError('The 360° view stopped (graphics memory). Please reload the page.'); });
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) dirty = true; });          // some phones hand back an empty canvas after another app
+    window.addEventListener('pageshow', function () { dirty = true; });
 
     // ---------- public API ----------
     api.getScene = function () { return currentId || defaults.firstScene; };
@@ -1010,7 +1083,7 @@
     api.lookAt = function (pitch, yaw, hfov, ms) {
       anim = { from: { yaw: view.yaw, pitch: view.pitch, hfov: view.hfov },
                to: { yaw: yaw == null ? view.yaw : view.yaw + normYaw(yaw - view.yaw), pitch: pitch == null ? view.pitch : pitch, hfov: clamp(hfov == null ? view.hfov : hfov, closest(), planet ? 166 : maxHfov) },
-               start: now(), dur: ms || 600 };
+               start: clock, dur: ms || 600 };
       return api;
     };
     api.startAutoRotate = function (speed) { if (speed != null) autoSpeed = speed; if (!autoSpeed) autoSpeed = -2; autoOn = true; lastInteract = 0; return api; };
