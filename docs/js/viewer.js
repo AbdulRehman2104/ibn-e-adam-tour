@@ -183,6 +183,7 @@
     var textures = {};     // sceneId -> WebGLTexture (kept for the last few rooms)
     var texOrder = [];
 
+    var WEB = !!(window.TOUR_HD && window.TOUR_HD.url);      // the photos are separate files on a website
     function getImage(id, cb) {
       var e = images[id];
       if (!e) {
@@ -230,6 +231,13 @@
       }
       if (cb) { if (e.ready || e.error) cb(e); else e.waiters.push(cb); }
     }
+    // The photo a visitor is waiting for: on the website everything else stops downloading until it is here
+    var urgent = 0;
+    function need(id, cb) {
+      urgent++;
+      getImage(id, function (e) { urgent--; if (cb) cb(e); });
+      if (images[id] && images[id].img && !images[id].ready) images[id].img.fetchPriority = 'high';
+    }
     function flush(e) { var w = e.waiters; e.waiters = []; w.forEach(function (fn) { fn(e); }); }
     function texFor(id) {
       if (textures[id]) {
@@ -252,6 +260,7 @@
       if (cssMode) return;                                // CSS mode: keep memory low, build rooms on demand
       var next = (scenes[id].hotSpots || []).filter(function (h) { return h.sceneId && scenes[h.sceneId]; }).map(function (h) { return h.sceneId; });
       (function step() {                                  // one after the other, so a place with many arrows does not choke the computer
+        if (WEB && urgent) return setTimeout(step, 200);
         if (next.length && currentId === id) getImage(next.shift(), step);
       })();
     }
@@ -290,9 +299,10 @@
       }
       function unpack() {                                    // a few pieces are unpacked at the same time, away from the screen's work
         if (run !== hd.run || next >= n) return;
+        if (web && (urgent || paused)) { setTimeout(unpack, 200); return; }
         var i = next++;
         if (web) {
-          fetch(HDINFO.url + id + '/' + Math.floor(i / HDINFO.cols) + (i % HDINFO.cols) + '.jpg' + (HDINFO.v || '')).then(function (a) { if (!a.ok) throw a.status; return a.blob(); }).then(function (b) { return show(i, b); })
+          fetch(HDINFO.url + id + '/' + Math.floor(i / HDINFO.cols) + (i % HDINFO.cols) + '.jpg' + (HDINFO.v || ''), { priority: 'low' }).then(function (a) { if (!a.ok) throw a.status; return a.blob(); }).then(function (b) { return show(i, b); })
             .catch(function () { if (run === hd.run) { hdDrop(); hd.look = now() + 15000; } });   // connection trouble: the light photo stays, try again later
           return;
         }
@@ -718,7 +728,7 @@
       errBox.hidden = true;
       clearTimeout(loaderTimer);
       loaderTimer = setTimeout(function () { loader.hidden = false; }, 180);
-      getImage(id, function (e) {
+      need(id, function (e) {
         if (mine !== trip) return;                           // another room was chosen meanwhile
         clearTimeout(loaderTimer);
         loader.hidden = true;
@@ -729,7 +739,7 @@
           prev = { id: currentId, yaw: view.yaw, pitch: view.pitch, hfov: view.hfov, d: view.d, ox: view.ox, oz: view.oz };
           if (view.ox || view.oz) prev.step = [view.ox, view.oz, view.ox * 1.6, view.oz * 1.6];
         }
-        hd.look = 0;
+        hd.look = WEB ? now() + 1000 : 0;                    // website: not for the photo behind the home screen, which is covered after 0.9 s
         if (hd.busy) { hd.run++; hd.busy = false; }                             // the photo we were loading is no longer needed
         currentId = id;
         try { texFor(id); } catch (err) { showError('This photo is too large for this device.'); return; }
@@ -827,14 +837,14 @@
     api.canPlanet = function () { return !cssMode; };
     api.isLimited = function (id) { var s = scenes[id || currentId]; return !!(s && s.limit); };
     api.setPaused = function (on) { if (paused && !on) { last = now(); dirty = true; } paused = on; return api; };
-    api.preload = function (id, cb) { if (scenes[id]) getImage(id, function (e) { if (!e.error) upload(id); if (cb) cb(); }); return api; };
+    api.preload = function (id, cb) { if (scenes[id]) (cb ? need : getImage)(id, function (e) { if (!e.error) upload(id); if (cb) cb(); }); return api; };
     function setPlanet(on) { if (planet !== on) { planet = on; fire('planet', on); } }
     // Photo downloaded, unpacked and on the graphics card, so the move itself runs smoothly
     function ready(id, cb) {
       var mine = ++trip;
       clearTimeout(loaderTimer);
       loaderTimer = setTimeout(function () { loader.hidden = false; }, 250);
-      getImage(id, function (e) {
+      need(id, function (e) {
         if (mine !== trip) return;                           // another room was chosen meanwhile
         clearTimeout(loaderTimer); loader.hidden = true;
         if (e.error) { busy = false; showError(e.error); return; }
