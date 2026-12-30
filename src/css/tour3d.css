@@ -341,7 +341,7 @@ body.kiosk {
 
 .kiosk .hs-label, .hs-label {
   left: 50%; bottom: calc(50% + var(--up) + var(--obj) * .5 + 1.25rem);
-  transform: translateX(calc(-50% + var(--nudge, 0px)));
+  transform: translate(calc(-50% + var(--nudge, 0px)), var(--rise, 0px));
   padding: 0.625rem 1.125rem; border-radius: 999px;
   color: var(--text);
   font-size: 1.0625rem; font-weight: 600; line-height: 1.2;

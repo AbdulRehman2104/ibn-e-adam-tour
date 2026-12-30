@@ -431,43 +431,90 @@
     if (atHome || small) { keepClear(); return; }
     var l = isOpen('k-places-open') && box([$('kSide')]), r = isOpen('k-cards-open') && box(Array.prototype.filter.call(stack.children, function (e) { return !e.hidden; }));
     if (l) covers.push({ b: l, side: -1 });
-    if (r) covers.push({ b: r, side: 1 });
+    if (r) covers.push({ b: r, side: 1, cards: true });
     var tools = box(document.querySelectorAll('.zoom-ctrl, .k-radar'));
     if (tools) covers.push({ b: tools, side: 1 });
     keepClear();
   }
   var sideTimer;
   function sidesMoved() { clearTimeout(sideTimer); sideTimer = setTimeout(measureSides, 620); }
+  var gliding = 0, lastClear = 0;
   function keepClear() {
-    var todo = [], reach = 8.5 * (parseFloat(getComputedStyle(root).fontSize) || 16);
+    var rem = parseFloat(getComputedStyle(root).fontSize) || 16, W = window.innerWidth, gap = 8, all = [], taken = [];
+    var sides = isOpen('touring') ? [] : covers.filter(function (c) { return !(c.cards && isOpen('planet')); });
+    // where every marker and its name stand by themselves (all reading first, then all writing)
     document.querySelectorAll('.tv-hotspots > .hs').forEach(function (s) {
       var o = s.querySelector('.hs-obj'), l = s.querySelector('.hs-label');
-      if (!o || !l || s.style.visibility === 'hidden') return;
-      var q = o.getBoundingClientRect(), r = o.offsetWidth / 2 + 16, x = q.left + q.width / 2 - (s.push || 0), half = l.offsetWidth / 2 + 10, top = q.top - l.offsetHeight - 26, behind = false, push = 0, nudge = 0;
-      covers.forEach(function (c) {
-        if (q.bottom < c.b[1] || top > c.b[3]) return;
-        var edge = c.side < 0 ? c.b[2] : c.b[0], into = c.side < 0 ? edge + r - x : x + r - edge;      // how far it reaches under this side
-        if (into <= 0) return;
-        if (into > r + reach) behind = true;
-        else if (into > Math.abs(push)) { push = -c.side * into; nudge = -c.side * Math.max(0, half - r); }
-      });
-      if (!push) covers.forEach(function (c) {
-        if (q.bottom < c.b[1] || top > c.b[3]) return;
-        var name = c.side < 0 ? c.b[2] + half - x : x + half - c.b[0];
-        if (name > 0) nudge = -c.side * name;
-      });
-      todo.push([s, behind, push, nudge]);
+      if (!o || !l || s.style.visibility !== 'visible') return;                                          // not placed yet, or outside the picture
+      var q = l.getBoundingClientRect(), half = l.offsetWidth / 2, h = l.offsetHeight, r = o.offsetWidth / 2, x = q.left + half - (s.push || 0) - (s.nudge || 0), b = q.bottom - (s.rise || 0), y = b + 1.25 * rem + r;
+      all.push({ s: s, half: half, h: h, r: r, b: b, x: x, y: y, push: 0, behind: false, floor: !/hs-(wall|info)/.test(s.className) });
     });
-    todo.forEach(function (d) {
-      var s = d[0];
-      s.classList.toggle('behind', d[1]);
-      s.push = d[2]; s.style.translate = d[2] ? d[2].toFixed(1) + 'px 0' : '';
-      s.style.setProperty('--nudge', d[3].toFixed(0) + 'px');
+    // two markers on top of each other move apart, each by half of what is missing (and never far from their real spot)
+    all.sort(function (m, n) { return m.x - n.x; });
+    for (var turn = 0; turn < 3; turn++) all.forEach(function (m, i) {
+      all.slice(i + 1).forEach(function (n) {
+        var free = m.r + n.r + 6, dy = Math.abs(n.y - m.y), dx = n.x + n.push - m.x - m.push;
+        if (dy >= free) return;
+        var miss = Math.sqrt(free * free - dy * dy) - dx;
+        if (miss > 0) { m.push = Math.max(-34, m.push - miss / 2); n.push = Math.min(34, n.push + miss / 2); }
+      });
     });
+    all.forEach(function (m) {
+      var x = m.x + m.push, aside = 0;
+      sides.forEach(function (c) {
+        if (m.y + m.r < c.b[1] || m.b - m.h - 6 > c.b[3]) return;
+        var into = c.side < 0 ? c.b[2] + m.r + 16 - x : x + m.r + 16 - c.b[0];                          // how far it reaches under this side
+        if (into > m.r + 16 + 8.5 * rem) m.behind = true;
+        else if (into > Math.abs(aside)) aside = -c.side * into;
+      });
+      m.x = x + aside; m.push += aside;
+    });
+    sides.forEach(function (c) { taken.push({ b: c.b }); });
+    all.forEach(function (m) { if (!m.behind) taken.push({ b: [m.x - m.r, m.y - m.r, m.x + m.r, m.y + m.r], of: m }); });
+    all.sort(function (m, n) { return m.y - n.y; });                                                      // the highest marker chooses first
+    // a name stands above its marker; when something is in the way it slides aside, up to two lines higher, or under the marker (row 2)
+    all.forEach(function (m) {
+      m.nudge = m.rise = m.row = 0;
+      if (m.behind) return;
+      var best = Infinity, lim = (m.half + 8) * clamp(1 - Math.max(0, -m.x, m.x - W) / 50, 0, 1);
+      [0, -(m.h + gap), 2 * m.r + 1.25 * rem + m.h + 12, -2 * (m.h + gap)].forEach(function (dy, row) {
+        var top = m.b - m.h + dy, low = m.b + dy, tries = [0];
+        var near = taken.filter(function (k) { return k.of !== m && k.b[1] < low + 3 && k.b[3] > top - 3; });
+        if (m.x - m.half < 10) tries.push(10 + m.half - m.x);
+        if (m.x + m.half > W - 10) tries.push(W - 10 - m.half - m.x);
+        near.forEach(function (k) { tries.push(k.b[0] - gap - m.half - m.x, k.b[2] + gap + m.half - m.x); });
+        tries.forEach(function (dx) {
+          dx = clamp(dx, -lim, lim);
+          var a = m.x + dx - m.half, z = m.x + dx + m.half, cost = Math.abs(dx) + [0, 34, m.floor ? 80 : 44, 76][row] - (row === m.s.row ? 40 : 0) + (m.s.row === row ? Math.min(40, Math.abs(dx - m.s.toNudge) * .35) : 0) + 6 * (Math.max(0, 10 - a) + Math.max(0, z - W + 10)) + (a < 2 || z > W - 2 ? 300 : 0);
+          near.forEach(function (k) { var over = Math.min(z, k.b[2]) - Math.max(a, k.b[0]); if (over > -4) cost += 400 + 4 * over; });
+          if (cost < best) { best = cost; m.nudge = dx; m.rise = dy; m.row = row; }
+        });
+      });
+      taken.push({ b: [m.x + m.nudge - m.half, m.b - m.h + m.rise, m.x + m.nudge + m.half, m.b + m.rise] });
+    });
+    // names glide to their new spot; one that goes past its own marker fades over instead of crossing it
+    var now = performance.now(), part = 1 - Math.exp(-Math.min(50, now - lastClear) / 70), moving = false;
+    lastClear = now;
+    all.forEach(function (m) {
+      var s = m.s, fresh = STILL || m.behind || s.seen == null || now - s.seen > 200, over = !fresh && (m.row === 2) !== (s.row === 2);
+      var n = m.nudge, u = m.rise;
+      if (!fresh && !over) {
+        n = s.nudge + (m.nudge - s.nudge) * part; u = s.rise + (m.rise - s.rise) * part;
+        if (Math.abs(m.nudge - n) < .6 && Math.abs(m.rise - u) < .6) { n = m.nudge; u = m.rise; } else moving = true;
+      }
+      if (over) s.querySelector('.hs-label').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' });
+      s.classList.toggle('behind', m.behind);
+      if (s.push !== m.push) s.style.translate = m.push ? m.push.toFixed(1) + 'px 0' : '';
+      if (s.nudge !== n) s.style.setProperty('--nudge', n.toFixed(1) + 'px');
+      if (s.rise !== u) s.style.setProperty('--rise', u.toFixed(1) + 'px');
+      s.push = m.push; s.nudge = n; s.rise = u; s.row = m.row; s.toNudge = m.nudge; s.seen = now;
+    });
+    cancelAnimationFrame(gliding);
+    gliding = moving ? requestAnimationFrame(function () { if (!atHome) keepClear(); }) : 0;
   }
   window.addEventListener('resize', sidesMoved);
   stack.addEventListener('animationend', function (e) { if (e.target.parentNode === stack) measureSides(); });      // the cards have come to rest
-  viewer.on('viewchange', function () { if (!atHome && covers.length) keepClear(); });
+  viewer.on('viewchange', function () { if (!atHome) keepClear(); });
   function light(n, on) { var s = spotOf(n); if (s) s.classList.toggle('near', on); }
   app.onInfo(function (h) {
     if (h && !openedFor) wasOpen = isOpen('k-cards-open');
