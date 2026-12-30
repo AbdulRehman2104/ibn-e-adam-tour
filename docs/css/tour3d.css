@@ -199,8 +199,6 @@ body.kiosk {
 .k-floor-text strong { font-family: var(--display); font-weight: 700; font-size: clamp(1.3125rem, 1.6vw, 1.8125rem); line-height: 1.12; letter-spacing: -.01em; white-space: nowrap; }
 .k-floor-sub { font-size: clamp(0.875rem, 1vw, 1.0625rem); font-weight: 500; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .k-floor-text small { font-size: 0.875rem; color: var(--muted); }
-.k-floor-logo { flex: 0 0 auto; display: grid; place-items: center; height: clamp(2.5rem, 6vh, 4rem); padding: 0.3125rem 0.5625rem; margin-right: 0.25rem; border-radius: 0.6875rem; background: #fff; }
-.k-floor-logo img { height: clamp(1.875rem, 4.6vh, 3.125rem); width: auto; display: block; }
 .k-floor-img { flex: 0 0 auto; height: calc(100% - 1.375rem); aspect-ratio: 4 / 3; border-radius: 0.6875rem; object-fit: cover; }
 .k-floor.soon { background: rgba(9, 27, 60, .80); box-shadow: none; border-style: dashed; }
 .k-floor.soon .k-floor-num { background: none; color: #7f98c2; }
@@ -592,7 +590,6 @@ body.kiosk {
 @media (max-width: 1500px) and (orientation: landscape) {
   .k-floor { gap: 12px; }
   .k-floor-sub { font-size: 14px; letter-spacing: -.015em; }
-  .k-floor-logo { padding: 5px 7px; margin-right: 0; }
 }
 @media (max-height: 820px) and (orientation: landscape) {
 }
@@ -623,8 +620,6 @@ body.kiosk {
   .k-floor-text small { display: none; }
   .k-floor.soon .k-floor-text { flex-direction: row; align-items: baseline; gap: 0.5625rem; }
   .k-floor.soon .k-floor-text small { display: block; margin-left: auto; padding-right: .3rem; white-space: nowrap; }
-  .k-floor-logo { height: 2.5rem; padding: .25rem .4rem; }
-  .k-floor-logo img { height: 1.9rem; }
   .k-floor.soon { height: clamp(3rem, 5.6vh, 5rem); }
 }
 @media (max-width: 640px) {

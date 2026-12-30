@@ -6,7 +6,7 @@
  *
  *  floors (called "parks" below)  →  places (one 360° photo each)  →  arrows / info points
  *
- *  FLOOR fields:  id, lift (button text: G, 1, 2 ...), name, subtitle, logo, firstScene, scenes
+ *  FLOOR fields:  id, lift (button text: G, 1, 2 ...), name, subtitle, logo (shown while the floor opens), picture (id of the place shown on the home screen, otherwise the first), firstScene, scenes
  *                 A floor with  scenes: []  shows "Coming soon".
  *  PLACE fields:  id, title, image (packed photo .js), thumb, start { yaw, pitch, hfov }, hotspots
  *                 limit: [left, right]   optional: how far the visitor may turn, for a photo with a person behind the camera
@@ -129,6 +129,7 @@ window.TOUR_DATA = {
       name: "1st Floor",
       subtitle: "SMVT · Vocational Training",
       logo: "img/logo-smvt.png",
+      picture: "1f-vocational-corner",
       firstScene: "1f-lift-lobby",
       scenes: [
         {

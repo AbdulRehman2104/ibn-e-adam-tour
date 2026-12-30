@@ -71,14 +71,9 @@
     if (!has) text.appendChild(el('small', null, 'Coming soon'));
     else if (f.scenes.length > 1) text.appendChild(el('small', null, f.scenes.length + ' places in 360°'));
     b.appendChild(text);
-    if (f.logo) {
-      var plate = el('span', 'k-floor-logo'), lg = el('img');
-      lg.alt = ''; lg.src = f.logo; lg.onerror = function () { plate.remove(); };
-      plate.appendChild(lg); b.appendChild(plate);
-    }
-    if (has && !f.logo) {
+    if (has) {
       var img = el('img', 'k-floor-img');
-      img.alt = ''; img.src = thumbOf(f.scenes[0]);
+      img.alt = ''; img.src = thumbOf(f.scenes.filter(function (s) { return s.id === f.picture; })[0] || f.scenes[0]);
       img.onerror = function () { img.remove(); };
       b.appendChild(img);
     }
