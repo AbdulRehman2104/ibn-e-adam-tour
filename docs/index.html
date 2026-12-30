@@ -9,7 +9,7 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23071a38'/%3E%3Cpath d='M16 6l10 5-10 5-10-5z' fill='%23fff'/%3E%3Cpath d='M6 16l10 5 10-5M6 21l10 5 10-5' fill='none' stroke='%232076ee' stroke-width='2.5'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="css/fonts.css?v=2cd87563">
   <link rel="stylesheet" href="css/base.css?v=124dab16">
-  <link rel="stylesheet" href="css/tour3d.css?v=aaccb158">
+  <link rel="stylesheet" href="css/tour3d.css?v=97c93fa2">
 </head>
 <body>
   <div id="boot" class="boot">
@@ -163,14 +163,36 @@
     <!-- Kiosk: looking direction, floor lift, places on this floor, guided-tour caption -->
     <div id="kRadar" class="k-radar" aria-hidden="true">
       <svg viewBox="0 0 120 120">
-        <circle class="r-disc" cx="60" cy="60" r="56"/><circle class="r-in" cx="60" cy="60" r="32"/>
+        <defs><radialGradient id="kCone" gradientUnits="userSpaceOnUse" cx="60" cy="60" r="56"><stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset="1" stop-color="#9cc4ff" stop-opacity=".16"/></radialGradient></defs>
+        <circle class="r-in" cx="60" cy="60" r="44"/><circle class="r-in" cx="60" cy="60" r="24"/>
         <g id="kRadarDots"></g>
         <path id="kRadarCone" class="r-cone" d="M60 60L28 14.2A56 56 0 0 1 92 14.2Z"/>
         <circle class="r-me" cx="60" cy="60" r="6"/>
       </svg>
     </div>
-    <nav id="kLift" class="k-lift" aria-label="Floors"></nav>
-    <nav id="kRooms" class="k-rooms" aria-label="Places on this floor"></nav>
+    <!-- left: floors and the places on this floor · right: cards about this place · small screens: a bar at the bottom opens both -->
+    <aside id="kSide" class="k-side">
+      <nav id="kLift" class="k-lift" aria-label="Floors"></nav>
+      <div class="k-side-head">
+        <span id="kCount"></span>
+        <button id="kSideHide" class="k-fold" type="button" aria-label="Hide the list of places"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg></button>
+      </div>
+      <nav id="kRooms" class="k-rooms" aria-label="Places on this floor"></nav>
+    </aside>
+    <section id="kCards" class="k-cards" aria-label="About this place">
+      <div class="k-cards-head">
+        <span>About this place</span>
+        <button id="kCardsHide" class="k-fold" type="button" aria-label="Hide the cards"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg></button>
+      </div>
+      <div id="kStack" class="k-stack"></div>
+    </section>
+    <button id="kSideShow" class="k-tab k-tab-left" type="button" aria-label="Show the list of places">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h5v4H4zM4 14.5h5v4H4zM12.5 7.5H20M12.5 16.5H20"/></svg><span>Places</span>
+    </button>
+    <button id="kCardsShow" class="k-tab k-tab-right" type="button" aria-label="Show cards about this place">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8.5h11.5v11H8zM5 16V5h12"/></svg><span>Details</span>
+    </button>
+    <div id="kDock" class="k-dock"></div>
     <div id="kTour" class="k-tour" aria-hidden="true">
       <div><span id="kTourFloor"></span><strong id="kTourName"></strong></div>
       <div id="kTourBar" class="k-tour-bar"></div>
@@ -218,11 +240,11 @@
     <div id="fatal" class="fatal" hidden></div>
   </div>
 
-  <script src="js/tour-data.js?v=ec229f58"></script>
-  <script src="js/viewer.js?v=f2d76f33"></script>
-  <script src="js/tour.js?v=c0adec64"></script>
+  <script src="js/tour-data.js?v=8fc93f8b"></script>
+  <script src="js/viewer.js?v=c3d587be"></script>
+  <script src="js/tour.js?v=7ad20706"></script>
   <script src="js/building.js?v=d2b7b94a"></script>
-  <script src="js/kiosk.js?v=0d1a7958"></script>
+  <script src="js/kiosk.js?v=661f5444"></script>
   <script>
     // If the tour did not start, the other files are probably missing — usually because
     // index.html was opened from inside the ZIP without extracting it first.

@@ -991,7 +991,7 @@
     };
     api.lookAt = function (pitch, yaw, hfov, ms) {
       anim = { from: { yaw: view.yaw, pitch: view.pitch, hfov: view.hfov },
-               to: { yaw: yaw == null ? view.yaw : yaw, pitch: pitch == null ? view.pitch : pitch, hfov: clamp(hfov == null ? view.hfov : hfov, closest(), planet ? 166 : maxHfov) },
+               to: { yaw: yaw == null ? view.yaw : view.yaw + normYaw(yaw - view.yaw), pitch: pitch == null ? view.pitch : pitch, hfov: clamp(hfov == null ? view.hfov : hfov, closest(), planet ? 166 : maxHfov) },
                start: now(), dur: ms || 600 };
       return api;
     };

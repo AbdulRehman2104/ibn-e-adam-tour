@@ -73,16 +73,61 @@
   /* ------------------------------------------------------------------
    * 2. Hotspots
    * ------------------------------------------------------------------ */
-  // Floor marker (laid flat on the floor by the viewer) and the upright info pin
-  var PUCK = '<span class="hs-puck" aria-hidden="true"><svg viewBox="0 0 120 120">' +
-    '<circle class="p-wave" cx="60" cy="60" r="40"/><circle class="p-disc" cx="60" cy="60" r="38"/><circle class="p-ring" cx="60" cy="60" r="45"/>' +
-    '<path class="p-arrow" d="M41 62l19-19 19 19M41 80l19-19 19 19"/></svg></span>';
-  // Upright button for a link on a wall, for example a lift door (mount: "wall")
-  var DOOR = '<span class="hs-door" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 10l4-4 4 4M8 14l4 4 4-4"/></svg></span>';
-  var PIN = '<span class="hs-pin" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 11v6M12 7.2v.1"/></svg></span>';
+  // Every way on is a piece of glass floating in the room, with a sign for what is there.
+  var SIGNS = {
+    forward: 'M5.5 12.5L12 6l6.5 6.5M5.5 19L12 12.5l6.5 6.5',
+    stairs: 'M3.5 19.5H8v-5h4.5v-5H17v-5h3.5',
+    lift: 'M6 3.5h12a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 19V5A1.5 1.5 0 0 1 6 3.5zM9 10.2l3-3 3 3M9 13.8l3 3 3-3',
+    door: 'M3.5 20.5h17M6.5 20.5V5A1.5 1.5 0 0 1 8 3.5h8A1.5 1.5 0 0 1 17.5 5v15.5M14.2 12.2v.1',
+    gate: 'M2.5 20.5h19M4.5 20.5V9L12 4l7.5 5v11.5M9 20.5v-7h6v7',
+    reception: 'M4 17.5a8 8 0 0 1 16 0zM3 20.5h18M12 9.5V7M10 6.5h4',
+    computer: 'M3.5 4.5h17v11.5h-17zM9 20h6M12 16v4',
+    phone: 'M8 3h8a1.2 1.2 0 0 1 1.2 1.2v15.6A1.2 1.2 0 0 1 16 21H8a1.2 1.2 0 0 1-1.2-1.2V4.2A1.2 1.2 0 0 1 8 3zM11 18h2',
+    bike: 'M6 20a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM18 20a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM6 16.5l3.4-6.5H15l3 6.5M9.4 10l3.6 6.5H6M13 16.5L15 10l-1-3.5h2.5',
+    cooling: 'M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9M9.5 4.8L12 7l2.5-2.2M9.5 19.2L12 17l2.5 2.2',
+    bolt: 'M13 3L5.5 13.5H11L10 21l7.5-10.5H12z',
+    water: 'M12 3.5s6 6.4 6 10.5a6 6 0 0 1-12 0c0-4.1 6-10.5 6-10.5z',
+    tools: 'M14.7 6.3a4.2 4.2 0 0 0-5.6 5.2l-5.3 5.3a2 2 0 0 0 0 2.8l.6.6a2 2 0 0 0 2.8 0l5.3-5.3a4.2 4.2 0 0 0 5.2-5.6l-2.6 2.6-2.5-.5-.5-2.5z',
+    office: 'M4 8h16v11.5H4zM9 8V5h6v3M4 13h16',
+    meeting: 'M7 9.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 9.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM3 13.5h18M6 13.5V19M18 13.5V19',
+    screen: 'M3 4h18M4.5 4v10.5h15V4M12 14.5v3M8 21l4-3.5 4 3.5',
+    sofa: 'M5 11V8a2.5 2.5 0 0 1 2.5-2.5h9A2.5 2.5 0 0 1 19 8v3M3 12.5a2 2 0 0 1 4 0V14h10v-1.5a2 2 0 0 1 4 0V18H3zM6 18v2M18 18v2',
+    garden: 'M5.5 18.5C4 10 10 4.5 19.5 4.5c0 9-4.5 14.5-11 14.5a6 6 0 0 1-3-.5zM4 21.5c1.5-5 4.5-8.5 9.5-10.5',
+    prayer: 'M19.5 14.2A8 8 0 1 1 9.8 4.5a6.4 6.4 0 0 0 9.7 9.7z',
+    kids: 'M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z',
+    idea: 'M9 18h6M10 21h4M8.5 14.8a6 6 0 1 1 7 0c-.6.5-.9 1.1-.9 1.9v1.3H9.4v-1.3c0-.8-.3-1.4-.9-1.9z',
+    info: 'M12 11v6.5M12 6.8v.1'
+  };
+  // The first words that fit the label choose the sign; icon: "..." on the arrow in tour-data.js wins.
+  var MEANS = [
+    [/sofa|lounge|seating|blue corner/i, 'sofa'], [/stairs/i, 'stairs'], [/\blift\b/i, 'lift'], [/smvt labs|corridor|main hall/i, 'forward'],
+    [/reception/i, 'reception'], [/gate|entrance|ramp/i, 'gate'], [/mobile/i, 'phone'], [/bike/i, 'bike'], [/\bac\b|refriger/i, 'cooling'],
+    [/electrician & plumber/i, 'tools'], [/electric/i, 'bolt'], [/plumb/i, 'water'], [/computer|work booth/i, 'computer'], [/office/i, 'office'],
+    [/board ?room|meeting/i, 'meeting'], [/auditorium|training|class/i, 'screen'], [/prayer/i, 'prayer'], [/garden|green/i, 'garden'],
+    [/kids|activity/i, 'kids'], [/think|vocational/i, 'idea']
+  ];
+  // How high a place is: its floor, and half a floor more on a landing of the stairs
+  function levelOf(id) { var s = sceneIndex[id]; return s ? DATA.parks.indexOf(s.park) + (s.scene.landing ? .5 : 0) : 0; }
+  // What a hotspot looks like: { sign, path, turn: 1 up, -1 down, 0 same floor }
+  function signFor(h, from) {
+    if (h.type !== 'link') return { sign: 'info', path: SIGNS.info, turn: 0 };
+    var label = /garden/i.test(h.label || '') ? 'garden' : h.label || (sceneIndex[h.to] ? sceneIndex[h.to].scene.title : ''), sign = h.icon;
+    if (!SIGNS[sign]) MEANS.some(function (m) { if (m[0].test(label)) sign = m[1]; return SIGNS[sign]; });
+    if (!SIGNS[sign]) sign = h.mount === 'wall' ? 'door' : 'forward';
+    var d = levelOf(h.to) - levelOf(from);
+    return { sign: sign, path: SIGNS[sign], turn: d > 0 ? 1 : d < 0 ? -1 : 0 };
+  }
+  function icon(path) { return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + path + '"/></svg>'; }
+  function floating(look, wall) {
+    var badge = look.turn ? '<b class="hs-badge">' + icon(look.turn > 0 ? 'M12 19V5.5M6 11l6-6 6 6' : 'M12 5v13.5M6 13l6 6 6-6') + '</b>' :
+      wall || look.sign === 'forward' || look.sign === 'info' ? '' : '<b class="hs-badge hs-go">' + icon('M6 15l6-6 6 6') + '</b>';
+    return (wall ? '' : '<span class="hs-ground"></span><span class="hs-beam"></span>') +
+      '<span class="hs-obj" aria-hidden="true"><span class="hs-halo"></span><span class="hs-slab"><i></i><i></i><i></i><span class="hs-face">' + icon(look.path) + '</span></span>' + badge + '</span>';
+  }
 
   function buildHotspot(div, args) {
-    div.innerHTML = args.kind === 'link' ? (args.wall ? DOOR : PUCK) : PIN;
+    div.innerHTML = floating(args.look, args.wall);
+    div.style.setProperty('--wait', (-args.n * 1.3) + 's');              // they do not all float in step
     var label = document.createElement('span');
     label.className = 'hs-label';
     label.textContent = args.label;
@@ -95,7 +140,7 @@
     });
   }
 
-  function toViewerHotspot(h) {
+  function toViewerHotspot(h, n, from) {
     if (h.type === 'link') {
       var target = sceneIndex[h.to], wall = h.mount === 'wall';
       var hs = {
@@ -103,7 +148,7 @@
         // show it a little further along the same line on the floor.
         type: 'scene', sceneId: h.to, pitch: wall || startInEdit ? h.pitch : Math.max(h.pitch, -26), yaw: h.yaw,
         cssClass: 'hs hs-link' + (wall ? ' hs-wall' : ''), createTooltipFunc: buildHotspot,
-        createTooltipArgs: { kind: 'link', wall: wall, label: h.label || (target ? target.scene.title : h.to) }
+        createTooltipArgs: { kind: 'link', wall: wall, n: n, look: signFor(h, from), label: h.label || (target ? target.scene.title : h.to) }
       };
       if (typeof h.targetYaw === 'number') hs.targetYaw = h.targetYaw;
       if (typeof h.targetPitch === 'number') hs.targetPitch = h.targetPitch;
@@ -112,7 +157,7 @@
     return {
       type: 'info', pitch: h.pitch, yaw: h.yaw,
       cssClass: 'hs hs-info', createTooltipFunc: buildHotspot,
-      createTooltipArgs: { kind: 'info', label: h.title || 'Info' },
+      createTooltipArgs: { kind: 'info', wall: true, n: n, look: signFor(h), label: h.title || 'Info' },
       clickHandlerFunc: function () { openInfo(h); }
     };
   }
@@ -135,7 +180,7 @@
       hfov: typeof start.hfov === 'number' ? start.hfov : (isPhoto ? undefined : 100),
       hotSpots: (s.hotspots || []).filter(function (h) {
         return (h.type === 'link' && sceneIndex[h.to]) || h.type === 'info';
-      }).map(toViewerHotspot)
+      }).map(function (h, n) { return toViewerHotspot(h, n, id); })
     };
   });
 
@@ -302,6 +347,7 @@
   /* ------------------------------------------------------------------
    * 6. Info card
    * ------------------------------------------------------------------ */
+  var infoListeners = [];
   function openInfo(h) {
     stopAutoTour();
     $('infoTitle').textContent = h.title || '';
@@ -311,8 +357,13 @@
     var link = $('infoLink');
     if (h.url && !KIOSK) { link.href = h.url; link.hidden = false; } else { link.hidden = true; link.removeAttribute('href'); }
     $('infoCard').hidden = false;
+    infoListeners.forEach(function (fn) { fn(h); });
   }
-  function closeInfo() { $('infoCard').hidden = true; }
+  function closeInfo() {
+    if ($('infoCard').hidden) return;
+    $('infoCard').hidden = true;
+    infoListeners.forEach(function (fn) { fn(null); });
+  }
   $('infoClose').addEventListener('click', closeInfo);
 
   document.addEventListener('keydown', function (e) {
@@ -442,7 +493,7 @@
   // first-visit hint
   var hintTimer;
   function hideHint() { $('hint').classList.remove('show'); }
-  if (KIOSK) $('hint').textContent = 'Touch and drag to look around · tap the arrows to walk';
+  if (KIOSK) $('hint').textContent = 'Touch and drag to look around · tap a glass button to walk';
   if (!startInEdit && !KIOSK) {
     setTimeout(function () { $('hint').classList.add('show'); }, 900);
     hintTimer = setTimeout(hideHint, 6500);
@@ -713,7 +764,10 @@
     tourLength: function () { return (stops || allIds).length * (TOUR_STOP_MS + 2500); },
     onTourStop: function (fn) { tourListeners.push(fn); },
     setRotate: setRotate,
+    openInfo: openInfo,
     closeInfo: closeInfo,
+    onInfo: function (fn) { infoListeners.push(fn); },          // fn(info point) when a card opens, fn(null) when it closes
+    signFor: signFor,
     showHint: function () { $('hint').classList.add('show'); clearTimeout(hintTimer); hintTimer = setTimeout(hideHint, 5000); },
     data: DATA,
     sceneInfo: function (id) { return sceneIndex[id]; },

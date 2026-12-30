@@ -1,6 +1,6 @@
 # Ibn-e-Adam IT Park: 360° virtual tour
 
-Virtual tour of the Saylani IT Ibn-e-Adam IT Park in Karachi: the main gate and four floors, 52 places in 360°.
+Virtual tour of the Saylani IT Ibn-e-Adam IT Park in Karachi: the main gate and four floors, 56 places in 360°.
 
 **Open the tour:** https://abdulrehman2104.github.io/ibn-e-adam-tour/
 

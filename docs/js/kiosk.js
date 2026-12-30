@@ -4,7 +4,8 @@
  *
  *  - Home screen: a 3D model of the building; every floor is tied to its button by a line.
  *    Choosing a floor slides it out of the building, then the camera lands inside the first room.
- *  - While walking: 3D floor lift, picture deck of the places, view compass, guided tour
+ *  - While walking: floors and places on the left, cards about the place on the right,
+ *    view compass, guided tour. On small screens a bar at the bottom opens both sides.
  *  - Goes back to the home screen by itself when nobody touches it for a while
  */
 (function () {
@@ -205,6 +206,7 @@
     app.closeInfo();
     body.classList.remove('k-leaving');
     body.classList.add('k-at-home');
+    layout(true);
     $('home').scrollTop = 0;
     focusFloor(-1); turn = floors.length;
     var hs = K.homeScene;
@@ -273,9 +275,9 @@
     setTimeout(function () { land(target, then); }, 420);
   }
 
-  /* ---------- 3D lift: a small stack of floors ---------- */
+  /* ---------- floors: one small slab each ---------- */
   var lift = $('kLift');
-  floors.slice().reverse().forEach(function (f) {
+  floors.forEach(function (f) {
     var i = floors.indexOf(f), b = el('button', 'k-lift-btn' + (f.scenes.length ? '' : ' empty'));
     b.type = 'button';
     b.setAttribute('data-floor', String(i));
@@ -303,50 +305,179 @@
   }
 
   /* ------------------------------------------------------------------
-   * 3. Places on this floor: a deck of pictures standing in 3D
+   * 3. Both sides of the screen
    * ------------------------------------------------------------------ */
-  var strip = $('kRooms');
-  function shapeDeck() {
-    var mid = strip.scrollLeft + strip.clientWidth / 2;
-    Array.prototype.forEach.call(strip.children, function (b) {
-      var x = (b.offsetLeft + b.offsetWidth / 2 - mid) / Math.max(1, strip.clientWidth / 2), a = Math.abs(x);
-      b.style.transform = 'perspective(900px) translateZ(' + (-Math.min(1.2, a) * 130).toFixed(1) + 'px) rotateY(' + (-clamp(x * 1.7, -1, 1) * 42).toFixed(1) + 'deg)';
-    });
+  var small = null;
+  function panels(places, cards) {
+    body.classList.toggle('k-places-open', places);
+    body.classList.toggle('k-cards-open', cards);
+    sidesMoved();
   }
+  function isOpen(name) { return body.classList.contains(name); }
+  // Large screens show both sides. Where there is little room they wait behind their buttons.
+  function layout(reset) {
+    var rem = parseFloat(getComputedStyle(root).fontSize) || 16, w = window.innerWidth / rem, h = window.innerHeight / rem, s = w < 56 || h < 35;
+    body.classList.toggle('k-tall', h > w);
+    if (s !== small) {
+      small = s; reset = true;
+      body.classList.toggle('k-small', s);
+      if (s) [$('kSideShow'), lift, $('kCardsShow')].forEach(function (e) { $('kDock').appendChild(e); });
+      else {
+        $('kSide').insertBefore(lift, $('kSide').firstChild);
+        body.querySelector('.k-home').before($('kSideShow'), $('kCardsShow'));
+      }
+    }
+    if (reset) panels(!s, !s && (w >= 73 || h > w));
+  }
+  window.addEventListener('resize', function () { layout(); });
+  $('kSideShow').addEventListener('click', function () { panels(!small || !isOpen('k-places-open'), small ? false : isOpen('k-cards-open')); });
+  $('kCardsShow').addEventListener('click', function () { panels(small ? false : isOpen('k-places-open'), !small || !isOpen('k-cards-open')); });
+  $('kSideHide').addEventListener('click', function () { panels(false, isOpen('k-cards-open')); });
+  $('kCardsHide').addEventListener('click', function () { app.closeInfo(); panels(isOpen('k-places-open'), false); });
+  document.addEventListener('pointerdown', function (e) {      // small screens: a touch on the photo closes them again
+    if (small && !atHome && !(e.target.closest && e.target.closest('.k-side, .k-cards, .k-dock'))) panels(false, !$('infoCard').hidden);
+  }, true);
+
+  /* ---------- left: the places on this floor ---------- */
+  var strip = $('kRooms');
   function buildRooms(f) {
     strip.innerHTML = '';
-    f.scenes.forEach(function (scene, n) {
+    f.scenes.forEach(function (scene) {
       var b = el('button', 'k-room');
       b.type = 'button';
       b.setAttribute('data-id', scene.id);
-      var img = el('img');
+      var frame = el('span', 'k-room-img'), img = el('img');
       img.alt = ''; img.src = thumbOf(scene);
       img.onerror = function () { img.style.visibility = 'hidden'; };
-      b.appendChild(img);
-      b.appendChild(el('span', null, scene.title || scene.id));
+      frame.appendChild(img);
+      b.appendChild(frame);
+      var text = el('span', 'k-room-text');
+      text.appendChild(el('strong', null, scene.title || scene.id));
+      text.appendChild(el('small', null, 'You are here'));
+      b.appendChild(text);
       b.addEventListener('click', function () {
         if (strip.dragged) return;
         app.stopAutoTour();
+        if (small) panels(false, false);
         if (app.currentScene() !== scene.id) app.go(scene.id);
       });
       strip.appendChild(b);
     });
+    $('kCount').textContent = f.scenes.length + (f.scenes.length === 1 ? ' place' : ' places') + ' on this floor';
     body.classList.toggle('k-one-room', f.scenes.length < 2);
-    shapeDeck();
   }
-  strip.addEventListener('scroll', shapeDeck, { passive: true });
-  window.addEventListener('resize', shapeDeck);
-  strip.addEventListener('wheel', function (e) { strip.scrollLeft += Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY; e.preventDefault(); }, { passive: false });
-  (function () {                                             // dragging the deck with a mouse (touch scrolls natively)
+  (function () {                                             // dragging the list with a mouse (touch scrolls natively)
     var from = null;
-    strip.addEventListener('pointerdown', function (e) { strip.dragged = false; if (e.pointerType === 'mouse') from = { x: e.clientX, s: strip.scrollLeft }; });
+    strip.addEventListener('pointerdown', function (e) { strip.dragged = false; if (e.pointerType === 'mouse') from = { y: e.clientY, s: strip.scrollTop }; });
     window.addEventListener('pointermove', function (e) {
       if (!from) return;
-      if (Math.abs(e.clientX - from.x) > 6) strip.dragged = true;
-      if (strip.dragged) strip.scrollLeft = from.s - (e.clientX - from.x);
+      if (Math.abs(e.clientY - from.y) > 6) strip.dragged = true;
+      if (strip.dragged) strip.scrollTop = from.s - (e.clientY - from.y);
     });
     window.addEventListener('pointerup', function () { from = null; });
   })();
+
+  /* ---------- right: cards about this place, standing one behind the other ---------- */
+  var stack = $('kStack'), cards = [], openedFor = null, wasOpen = false;
+  stack.appendChild($('infoCard'));                          // the full text of an info point opens in front of the others
+  function layer(front) {
+    cards.forEach(function (c, i) {
+      var d = Math.abs(i - front);
+      c.b.style.setProperty('--d', Math.min(d, 4));
+      c.b.style.zIndex = 20 - d;
+    });
+  }
+  function buildCards(sceneId) {
+    cards.forEach(function (c) { c.b.remove(); });
+    var info = app.sceneInfo(sceneId), spots = info.scene.hotspots || [];
+    cards = spots.map(function (h, n) { return { h: h, n: n }; }).sort(function (a, b) { return (a.h.type === 'link') - (b.h.type === 'link') || a.n - b.n; });
+    cards.forEach(function (c, i) {
+      var h = c.h, link = h.type === 'link', look = app.signFor(h, sceneId), to = link && app.sceneInfo(h.to);
+      var b = c.b = el('button', 'k-card' + (link ? '' : ' k-card-info'));
+      b.type = 'button';
+      b.style.setProperty('--i', i);
+      var tile = el('span', 'k-card-icon');
+      svg('path', { d: look.path }, svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, tile));
+      b.appendChild(tile);
+      var text = el('span', 'k-card-text');
+      text.appendChild(el('strong', null, link ? h.label || (to ? to.scene.title : h.to) : h.title || 'Info'));
+      text.appendChild(el('small', null, !link ? (h.text || '').replace(/\s*\n\s*/g, /·/.test(h.text) ? ', ' : ' · ') : !to ? '' : to.park !== info.park ? floorLine(to.park) : (h.label || to.scene.title) !== to.scene.title ? to.scene.title : 'On this floor'));
+      b.appendChild(text);
+      b.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') { layer(i); light(c.n, true); } });
+      b.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse') { layer(openedFor ? -1 : 0); light(c.n, false); } });
+      b.addEventListener('click', function () {
+        layer(i);
+        if (!link) { app.openInfo(h); viewer.lookAt(clamp(h.pitch, -25, 25), h.yaw, viewer.getHfov(), 900); return; }
+        app.stopAutoTour();
+        if (small) panels(false, false);
+        var spot = spotOf(c.n);
+        if (spot && app.currentScene() === sceneId) spot.click();          // the same as touching it in the room
+      });
+      stack.appendChild(b);
+    });
+    layer(0);
+    setTimeout(sidesMoved, 400);
+  }
+  function spotOf(n) { return document.querySelectorAll('.tv-hotspots > .tv-hotspot')[n]; }
+  // Markers keep clear of the open sides: one that would slip under a side waits at its edge, one far behind it steps back.
+  var covers = [];
+  function box(list) {
+    var b = null;
+    list.forEach(function (e) { var q = e.getBoundingClientRect(); if (q.width) b = b ? [Math.min(b[0], q.left), Math.min(b[1], q.top), Math.max(b[2], q.right), Math.max(b[3], q.bottom)] : [q.left, q.top, q.right, q.bottom]; });
+    return b;
+  }
+  function measureSides() {
+    covers = [];
+    if (atHome || small) { keepClear(); return; }
+    var l = isOpen('k-places-open') && box([$('kSide')]), r = isOpen('k-cards-open') && box(Array.prototype.filter.call(stack.children, function (e) { return !e.hidden; }));
+    if (l) covers.push({ b: l, side: -1 });
+    if (r) covers.push({ b: r, side: 1 });
+    var tools = box(document.querySelectorAll('.zoom-ctrl, .k-radar'));
+    if (tools) covers.push({ b: tools, side: 1 });
+    keepClear();
+  }
+  var sideTimer;
+  function sidesMoved() { clearTimeout(sideTimer); sideTimer = setTimeout(measureSides, 620); }
+  function keepClear() {
+    var todo = [], reach = 8.5 * (parseFloat(getComputedStyle(root).fontSize) || 16);
+    document.querySelectorAll('.tv-hotspots > .hs').forEach(function (s) {
+      var o = s.querySelector('.hs-obj'), l = s.querySelector('.hs-label');
+      if (!o || !l || s.style.visibility === 'hidden') return;
+      var q = o.getBoundingClientRect(), r = o.offsetWidth / 2 + 16, x = q.left + q.width / 2 - (s.push || 0), half = l.offsetWidth / 2 + 10, top = q.top - l.offsetHeight - 26, behind = false, push = 0, nudge = 0;
+      covers.forEach(function (c) {
+        if (q.bottom < c.b[1] || top > c.b[3]) return;
+        var edge = c.side < 0 ? c.b[2] : c.b[0], into = c.side < 0 ? edge + r - x : x + r - edge;      // how far it reaches under this side
+        if (into <= 0) return;
+        if (into > r + reach) behind = true;
+        else if (into > Math.abs(push)) { push = -c.side * into; nudge = -c.side * Math.max(0, half - r); }
+      });
+      if (!push) covers.forEach(function (c) {
+        if (q.bottom < c.b[1] || top > c.b[3]) return;
+        var name = c.side < 0 ? c.b[2] + half - x : x + half - c.b[0];
+        if (name > 0) nudge = -c.side * name;
+      });
+      todo.push([s, behind, push, nudge]);
+    });
+    todo.forEach(function (d) {
+      var s = d[0];
+      s.classList.toggle('behind', d[1]);
+      s.push = d[2]; s.style.translate = d[2] ? d[2].toFixed(1) + 'px 0' : '';
+      s.style.setProperty('--nudge', d[3].toFixed(0) + 'px');
+    });
+  }
+  window.addEventListener('resize', sidesMoved);
+  stack.addEventListener('animationend', function (e) { if (e.target.parentNode === stack) measureSides(); });      // the cards have come to rest
+  viewer.on('viewchange', function () { if (!atHome && covers.length) keepClear(); });
+  function light(n, on) { var s = spotOf(n); if (s) s.classList.toggle('near', on); }
+  app.onInfo(function (h) {
+    if (h && !openedFor) wasOpen = isOpen('k-cards-open');
+    openedFor = h;
+    cards.forEach(function (c) { c.b.hidden = c.h === h; });
+    layer(h ? -1 : 0);
+    sidesMoved();
+    if (h) { panels(small ? false : isOpen('k-places-open'), true); stack.scrollTop = 0; }
+    else if (!wasOpen) panels(isOpen('k-places-open'), false);
+  });
 
   /* ------------------------------------------------------------------
    * 4. View compass: where you are looking and where the arrows are
@@ -359,8 +490,19 @@
       svg('circle', { 'class': h.type === 'link' ? 'd-link' : 'd-info', cx: (60 + Math.sin(a) * r).toFixed(1), cy: (60 - Math.cos(a) * r).toFixed(1), r: h.type === 'link' ? 6 : 3.5 }, dots);
     });
   }
+  /* The blur of the glass costs a little on every picture. If this computer stays under about 28 pictures
+     a second while the view turns, the controls keep their look but stop blurring. */
+  var pace = { last: 0, ms: 16, n: 0 };
+  function watchPace() {
+    var now = performance.now(), gap = now - pace.last;
+    pace.last = now;
+    if (gap > 250 || document.hidden) return;                // the view stood still, or a photo was opening
+    pace.ms += (gap - pace.ms) * .02;
+    if (++pace.n > 150 && pace.ms > 36) { body.classList.add('k-plain'); watchPace = function () {}; }
+  }
   viewer.on('viewchange', function (yaw, pitch, hfov) {
     if (atHome) return;
+    watchPace();
     var h = clamp(hfov, 30, 130) / 2 * Math.PI / 180, sx = Math.sin(h) * 56, cy = Math.cos(h) * 56;
     cone.setAttribute('d', 'M60 60L' + (60 - sx).toFixed(1) + ' ' + (60 - cy).toFixed(1) + 'A56 56 0 0 1 ' + (60 + sx).toFixed(1) + ' ' + (60 - cy).toFixed(1) + 'Z');
     cone.setAttribute('transform', 'rotate(' + yaw.toFixed(1) + ' 60 60)');
@@ -384,10 +526,11 @@
     strip.querySelectorAll('.k-room').forEach(function (b) {
       var on = b.getAttribute('data-id') === sceneId;
       b.classList.toggle('active', on);
-      if (on) strip.scrollTo({ left: b.offsetLeft + b.offsetWidth / 2 - strip.clientWidth / 2, behavior: STILL ? 'auto' : 'smooth' });
+      if (on) strip.scrollTo({ top: b.offsetTop + b.offsetHeight / 2 - strip.clientHeight / 2, behavior: STILL ? 'auto' : 'smooth' });
     });
     $('chipPark').textContent = floorLine(f);
     buildRadar(sceneId);
+    buildCards(sceneId);
   }
 
   // Guided tour: the controls step back, a caption and a progress bar take over
@@ -424,6 +567,7 @@
   }, 1000);
 
   lastTouch = Date.now() - 4000;
+  layout(true);
   updateFloorUI(app.currentScene());
   if (!app.isEditing()) showHome();
 

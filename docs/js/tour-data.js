@@ -11,8 +11,11 @@
  *  PLACE fields:  id, title, image (packed photo .js), thumb, start { yaw, pitch, hfov }, hotspots
  *                 limit: [left, right]   optional: how far the visitor may turn, for a photo with a person behind the camera
  *                 closest: 70            optional: the closest zoom in degrees (normal is 40), for a photo with little detail
+ *                 landing: true          optional: a place on the stairs, half a floor above its own floor
  *  ARROW:         { type: "link", to: "<place id>", yaw: 90, pitch: -8, label: "Computer Lab" }
  *                 Arrows lie flat on the floor. For a lift or a door add  mount: "wall".
+ *                 The sign on it follows the label (Stairs, Lift, Reception ...). To choose it yourself add
+ *                 icon: "stairs" (or lift, door, forward, gate, computer, sofa ... see SIGNS in tour.js).
  *  INFO POINT:    { type: "info", yaw: -40, pitch: 2, title: "...", text: "..." }
  *
  *  Photos:           put the 360° photo (2:1 JPG) in src/photos and a small picture (800 x 450) in
@@ -39,7 +42,7 @@ window.TOUR_DATA = {
       "g-main-gate", "g-saylani-entrance", "g-entrance-ramp",
       "1f-reception-lounge", "1f-entrance", "1f-vocational-corner", "1f-bike-lab", "1f-mobile-lab",
       "2f-lounge", "2f-garden-lounge", "2f-central-lounge", "2f-boardroom", "2f-training-hall",
-      "3f-lobby", "3f-kids-lounge", "3f-computer-lab", "3f-activity-room",
+      "3f-lobby", "3f-kids-lounge", "3f-blue-corner", "3f-computer-lab", "3f-activity-area", "3f-activity-room",
       "4f-lounge", "4f-work-booths", "4f-boardroom", "4f-computer-lab-1", "4f-computer-lab-2"
     ],
     idleSeconds: 90                // back to the home screen after this many seconds without a touch
@@ -110,9 +113,10 @@ window.TOUR_DATA = {
           title: "Tomorrow Wall",
           image: "photos/g-stairs-tomorrow.jpg?v=e5188abb",
           thumb: "thumbs/g-stairs-tomorrow.jpg?v=35e8a893",
+          landing: true,
           start: { yaw: 40, pitch: 4, hfov: 105 },
           hotspots: [
-            { type: "link", to: "1f-lift-lobby", yaw: 15, pitch: 1, mount: "wall", label: "1st Floor", targetYaw: -50 },
+            { type: "link", to: "1f-lift-lobby", yaw: 15, pitch: 1, mount: "wall", icon: "stairs", label: "1st Floor", targetYaw: -50 },
             { type: "link", to: "g-stairs", yaw: -15, pitch: -22, mount: "wall", label: "Stairs & Lift", targetYaw: -150 },
             { type: "info", yaw: 178, pitch: -12, title: "Tomorrow", text: "The word painted on the stairs up to the 1st floor: a mystical land where 99% of all human productivity, motivation and achievement is stored." }
           ]
@@ -146,10 +150,11 @@ window.TOUR_DATA = {
           title: "Grind Wall",
           image: "photos/1f-stairs-grind.jpg?v=46f6195f",
           thumb: "thumbs/1f-stairs-grind.jpg?v=82f62f55",
+          landing: true,
           start: { yaw: 40, pitch: 4, hfov: 105 },
           hotspots: [
-            { type: "link", to: "2f-lift-lobby", yaw: 12, pitch: 7, mount: "wall", label: "2nd Floor", targetYaw: -100 },
-            { type: "link", to: "1f-lift-lobby", yaw: -15, pitch: -24, mount: "wall", label: "1st Floor", targetYaw: -50 },
+            { type: "link", to: "2f-lift-lobby", yaw: 12, pitch: 7, mount: "wall", icon: "stairs", label: "2nd Floor", targetYaw: -100 },
+            { type: "link", to: "1f-lift-lobby", yaw: -15, pitch: -24, mount: "wall", icon: "stairs", label: "1st Floor", targetYaw: -50 },
             { type: "info", yaw: 178, pitch: -12, title: "Grind", text: "The word painted on the stairs up to the 2nd floor: hard, focused work, done consistently over a period of time." }
           ]
         },
@@ -316,7 +321,20 @@ window.TOUR_DATA = {
             { type: "link", to: "2f-lounge", yaw: 3, pitch: -16, label: "SBIL Lounge", targetYaw: -177 },
             { type: "link", to: "g-stairs", yaw: -105, pitch: -6, mount: "wall", label: "Lift · Ground Floor", targetYaw: -150 },
             { type: "link", to: "1f-stairs-grind", yaw: 78, pitch: -18, mount: "wall", label: "Stairs to 1st Floor", targetYaw: -50 },
-            { type: "link", to: "3f-lift-lobby", yaw: 116, pitch: -4, mount: "wall", label: "Stairs to 3rd Floor", targetYaw: 0 }
+            { type: "link", to: "2f-stairs-hustle", yaw: 116, pitch: -4, mount: "wall", label: "Stairs to 3rd Floor", targetYaw: -140 }
+          ]
+        },
+        {
+          id: "2f-stairs-hustle",
+          title: "Hustle Wall",
+          image: "photos/2f-stairs-hustle.jpg?v=ff9dfc76",
+          thumb: "thumbs/2f-stairs-hustle.jpg?v=d013dae0",
+          landing: true,
+          start: { yaw: 4, pitch: 18, hfov: 105 },
+          hotspots: [
+            { type: "link", to: "3f-lift-lobby", yaw: -164, pitch: 4, mount: "wall", icon: "stairs", label: "3rd Floor", targetYaw: -52 },
+            { type: "link", to: "2f-lift-lobby", yaw: 162, pitch: -20, mount: "wall", icon: "stairs", label: "2nd Floor", targetYaw: -20 },
+            { type: "info", yaw: 0, pitch: -8, title: "Hustle", text: "The word painted on the stairs up to the 3rd floor: let your actions be louder than your mouth." }
           ]
         },
         {
@@ -466,134 +484,156 @@ window.TOUR_DATA = {
         {
           id: "3f-lift-lobby",
           title: "Lift Lobby",
-          image: "photos/3f-lift-lobby.jpg?v=e3037fd2",
-          thumb: "thumbs/3f-lift-lobby.jpg?v=2e223c85",
-          limit: [-126, 140],          // turn only this far (the photographer stands behind)
-          closest: 70,                 // zoom in only this far (this picture comes from a small video)
-          start: { yaw: 10, pitch: -4, hfov: 100 },
+          image: "photos/3f-lift-lobby.jpg?v=0680d4d8",
+          thumb: "thumbs/3f-lift-lobby.jpg?v=e73c6477",
+          start: { yaw: -60, pitch: -5, hfov: 100 },
           hotspots: [
-            { type: "link", to: "3f-lobby", yaw: 44, pitch: -16, label: "Techno Kids", targetYaw: -80 },
-            { type: "link", to: "g-stairs", yaw: -16, pitch: -4, mount: "wall", label: "Lift · Ground Floor", targetYaw: -150 },
-            { type: "link", to: "4f-lift-lobby", yaw: -108, pitch: -6, mount: "wall", label: "Stairs to 4th Floor", targetYaw: -108 }
+            { type: "link", to: "3f-lobby", yaw: -88, pitch: -17, icon: "kids", label: "Techno Kids", targetYaw: -160 },
+            { type: "link", to: "3f-stairs-success", yaw: 22, pitch: 0, mount: "wall", label: "Stairs to 4th Floor", targetYaw: 20 },
+            { type: "link", to: "2f-stairs-hustle", yaw: -9, pitch: -22, mount: "wall", label: "Stairs to 2nd Floor", targetYaw: 140 },
+            { type: "link", to: "g-stairs", yaw: 172, pitch: -5, mount: "wall", label: "Lift · Ground Floor", targetYaw: -150 }
+          ]
+        },
+        {
+          id: "3f-stairs-success",
+          title: "Success Wall",
+          image: "photos/3f-stairs-success.jpg?v=48b17146",
+          thumb: "thumbs/3f-stairs-success.jpg?v=7901fde6",
+          landing: true,
+          start: { yaw: 178, pitch: 16, hfov: 105 },
+          hotspots: [
+            { type: "link", to: "4f-lift-lobby", yaw: 13, pitch: 8, mount: "wall", icon: "stairs", label: "4th Floor", targetYaw: -60 },
+            { type: "link", to: "3f-lift-lobby", yaw: -14, pitch: -24, mount: "wall", icon: "stairs", label: "3rd Floor", targetYaw: -52 },
+            { type: "info", yaw: 178, pitch: -8, title: "Success", text: "The word painted on the stairs up to the 4th floor: the result of showing up, working hard and believing in what comes next." }
           ]
         },
         {
           id: "3f-lobby",
           title: "Techno Kids Lobby",
-          image: "photos/3f-lobby.jpg?v=3c8a7113",
-          thumb: "thumbs/3f-lobby.jpg?v=62ed13e9",
-          limit: [-130, 150],          // turn only this far (the photographer stands behind)
-          closest: 70,                 // zoom in only this far (this picture comes from a small video)
-          start: { yaw: -12, pitch: -4, hfov: 100 },
+          image: "photos/3f-lobby.jpg?v=e589ef1b",
+          thumb: "thumbs/3f-lobby.jpg?v=1763b853",
+          start: { yaw: 125, pitch: -4, hfov: 100 },
           hotspots: [
-            { type: "link", to: "3f-reception", yaw: -2, pitch: -12, label: "Reception", targetYaw: -47 },
-            { type: "link", to: "3f-lift-lobby", yaw: 44, pitch: -12, mount: "wall", label: "Lift Lobby", targetYaw: -76 },
-            { type: "info", yaw: 70, pitch: 14, title: "Floor directory", text: "1 · SMVT\n2 · SBIL\n3 · Techno Kids\n4 · IT Park" }
+            { type: "link", to: "3f-garden-corner", yaw: 97, pitch: -14, label: "Garden Corner", targetYaw: 10 },
+            { type: "link", to: "3f-kids-lounge", yaw: -136, pitch: -9, mount: "wall", icon: "kids", label: "Kids Lounge", targetYaw: 150 },
+            { type: "link", to: "3f-reception", yaw: -95, pitch: -13, label: "Reception", targetYaw: -94 },
+            { type: "link", to: "3f-lift-lobby", yaw: 0, pitch: -14, mount: "wall", label: "Lift Lobby", targetYaw: 10 },
+            { type: "info", yaw: 48, pitch: -9, title: "Floor directory", text: "1 · SMVT\n2 · SBIL\n3 · Techno Kids\n4 · IT Park" }
+          ]
+        },
+        {
+          id: "3f-garden-corner",
+          title: "Garden Corner",
+          image: "photos/3f-garden-corner.jpg?v=0a152c41",
+          thumb: "thumbs/3f-garden-corner.jpg?v=b7e605c2",
+          start: { yaw: 4, pitch: -8, hfov: 100 },
+          hotspots: [
+            { type: "link", to: "3f-lobby", yaw: -86, pitch: -14, label: "Techno Kids Lobby", targetYaw: -110 }
           ]
         },
         {
           id: "3f-reception",
           title: "Reception",
-          image: "photos/3f-reception.jpg?v=c246a124",
-          thumb: "thumbs/3f-reception.jpg?v=9165da93",
-          limit: [-136, 152],          // turn only this far (the photographer stands behind)
-          closest: 70,                 // zoom in only this far (this picture comes from a small video)
-          start: { yaw: 10, pitch: -4, hfov: 100 },
+          image: "photos/3f-reception.jpg?v=7332d77f",
+          thumb: "thumbs/3f-reception.jpg?v=f7b2b96d",
+          start: { yaw: -94, pitch: 5, hfov: 100 },
           hotspots: [
-            { type: "link", to: "3f-kids-lounge", yaw: -118, pitch: -8, mount: "wall", label: "Kids Lounge", targetYaw: -54 },
-            { type: "link", to: "3f-lobby", yaw: 133, pitch: -12, label: "Techno Kids Lobby", targetYaw: 100 }
+            { type: "link", to: "3f-lobby", yaw: 97, pitch: -12, label: "Techno Kids Lobby", targetYaw: 110 },
+            { type: "link", to: "3f-kids-lounge", yaw: 130, pitch: -5, mount: "wall", icon: "kids", label: "Kids Lounge", targetYaw: 150 },
+            { type: "info", yaw: -103, pitch: -6, title: "Techno Kids reception", text: "The front desk of the 3rd floor, with the Saylani Ibn-e-Adam IT Park sign on the green wall." }
           ]
         },
         {
           id: "3f-kids-lounge",
           title: "Kids Lounge",
-          image: "photos/3f-kids-lounge.jpg?v=ef8dc36b",
-          thumb: "thumbs/3f-kids-lounge.jpg?v=8488108c",
-          limit: [-136, 140],          // turn only this far (the photographer stands behind)
-          closest: 70,                 // zoom in only this far (this picture comes from a small video)
-          start: { yaw: -10, pitch: -6, hfov: 100 },
+          image: "photos/3f-kids-lounge.jpg?v=16041b71",
+          thumb: "thumbs/3f-kids-lounge.jpg?v=91a0bc0a",
+          start: { yaw: 140, pitch: -5, hfov: 100 },
           hotspots: [
-            { type: "link", to: "3f-planter-seating", yaw: -30, pitch: -12, label: "Garden Seating", targetYaw: -66 },
-            { type: "link", to: "3f-step-seating", yaw: 58, pitch: -14, label: "Step Seating", targetYaw: -62 },
-            { type: "link", to: "3f-reception", yaw: 126, pitch: -10, mount: "wall", label: "Reception", targetYaw: 62 }
+            { type: "link", to: "3f-lobby", yaw: 0, pitch: -9, mount: "wall", label: "Techno Kids Lobby", targetYaw: 60 },
+            { type: "link", to: "3f-step-seating", yaw: -68, pitch: -12, label: "Step Seating", targetYaw: 70 },
+            { type: "link", to: "3f-blue-corner", yaw: 173, pitch: -16, label: "Blue Corner", targetYaw: -60 },
+            { type: "link", to: "3f-office", yaw: 155, pitch: -4, mount: "wall", label: "Glass Office", targetYaw: 5 }
           ]
         },
         {
-          id: "3f-planter-seating",
-          title: "Garden Seating",
-          image: "photos/3f-planter-seating.jpg?v=ea68ad5e",
-          thumb: "thumbs/3f-planter-seating.jpg?v=f00af334",
-          limit: [-132, 150],          // turn only this far (the photographer stands behind)
-          closest: 70,                 // zoom in only this far (this picture comes from a small video)
-          start: { yaw: 10, pitch: -6, hfov: 100 },
+          id: "3f-office",
+          title: "Glass Office",
+          image: "photos/3f-office.jpg?v=95c7b947",
+          thumb: "thumbs/3f-office.jpg?v=0bbfb25b",
+          start: { yaw: 8, pitch: -6, hfov: 100 },
           hotspots: [
-            { type: "link", to: "3f-blue-corner", yaw: -6, pitch: -10, label: "Blue Corner", targetYaw: -52 },
-            { type: "link", to: "3f-kids-lounge", yaw: 114, pitch: -14, label: "Kids Lounge", targetYaw: 90 }
+            { type: "link", to: "3f-blue-corner", yaw: 90, pitch: -11, label: "Blue Corner", targetYaw: -60 },
+            { type: "link", to: "3f-kids-lounge", yaw: 150, pitch: -7, mount: "wall", icon: "kids", label: "Kids Lounge", targetYaw: -15 }
           ]
         },
         {
           id: "3f-blue-corner",
           title: "Blue Corner",
-          image: "photos/3f-blue-corner.jpg?v=cf905560",
-          thumb: "thumbs/3f-blue-corner.jpg?v=162bfb2f",
-          limit: [-134, 150],          // turn only this far (the photographer stands behind)
-          closest: 70,                 // zoom in only this far (this picture comes from a small video)
-          start: { yaw: -40, pitch: -4, hfov: 100 },
+          image: "photos/3f-blue-corner.jpg?v=453caa78",
+          thumb: "thumbs/3f-blue-corner.jpg?v=ac4d9ddc",
+          start: { yaw: -72, pitch: -4, hfov: 100 },
           hotspots: [
-            { type: "link", to: "3f-computer-lab", yaw: -23, pitch: -6, mount: "wall", label: "Computer Lab", targetYaw: -38 },
-            { type: "link", to: "3f-step-seating", yaw: 8, pitch: -10, label: "Step Seating", targetYaw: -51 },
-            { type: "link", to: "3f-planter-seating", yaw: 128, pitch: -12, label: "Garden Seating", targetYaw: 100 }
+            { type: "link", to: "3f-meeting-pod", yaw: -18, pitch: -14, label: "Meeting Pod", targetYaw: -80 },
+            { type: "link", to: "3f-kids-lounge", yaw: 118, pitch: -13, icon: "kids", label: "Kids Lounge", targetYaw: -15 },
+            { type: "link", to: "3f-office", yaw: 178, pitch: -4, mount: "wall", label: "Glass Office", targetYaw: 5 }
+          ]
+        },
+        {
+          id: "3f-meeting-pod",
+          title: "Meeting Pod",
+          image: "photos/3f-meeting-pod.jpg?v=5a715ded",
+          thumb: "thumbs/3f-meeting-pod.jpg?v=1e798e71",
+          start: { yaw: -62, pitch: -6, hfov: 100 },
+          hotspots: [
+            { type: "link", to: "3f-computer-lab", yaw: 30, pitch: -3, mount: "wall", label: "Computer Lab", targetYaw: 55 },
+            { type: "link", to: "3f-step-seating", yaw: 52, pitch: -5, mount: "wall", label: "Step Seating", targetYaw: 70 },
+            { type: "link", to: "3f-blue-corner", yaw: -174, pitch: -12, label: "Blue Corner", targetYaw: -110 }
           ]
         },
         {
           id: "3f-computer-lab",
           title: "Computer Lab",
-          image: "photos/3f-computer-lab.jpg?v=1c89fe07",
-          thumb: "thumbs/3f-computer-lab.jpg?v=633adc37",
-          limit: [-121, 155],          // turn only this far (the photographer stands behind)
-          closest: 70,                 // zoom in only this far (this picture comes from a small video)
-          start: { yaw: 15, pitch: -4, hfov: 100 },
+          image: "photos/3f-computer-lab.jpg?v=b498190b",
+          thumb: "thumbs/3f-computer-lab.jpg?v=92b0625b",
+          start: { yaw: 58, pitch: -6, hfov: 100 },
           hotspots: [
-            { type: "link", to: "3f-blue-corner", yaw: 142, pitch: -9, mount: "wall", label: "Blue Corner", targetYaw: 100 }
+            { type: "link", to: "3f-step-seating", yaw: 168, pitch: -6, mount: "wall", label: "Step Seating", targetYaw: 100 },
+            { type: "link", to: "3f-meeting-pod", yaw: -174, pitch: -6, mount: "wall", label: "Meeting Pod", targetYaw: -100 }
           ]
         },
         {
           id: "3f-step-seating",
           title: "Step Seating",
-          image: "photos/3f-step-seating.jpg?v=342b0dad",
-          thumb: "thumbs/3f-step-seating.jpg?v=2b9308bd",
-          limit: [-112, 147],          // turn only this far (the photographer stands behind)
-          closest: 70,                 // zoom in only this far (this picture comes from a small video)
-          start: { yaw: 20, pitch: -4, hfov: 100 },
+          image: "photos/3f-step-seating.jpg?v=7332017c",
+          thumb: "thumbs/3f-step-seating.jpg?v=4b808d84",
+          start: { yaw: 82, pitch: -6, hfov: 100 },
           hotspots: [
-            { type: "link", to: "3f-activity-area", yaw: -33, pitch: -10, label: "Activity Area", targetYaw: -47 },
-            { type: "link", to: "3f-kids-lounge", yaw: 106, pitch: -10, label: "Kids Lounge", targetYaw: -86 },
-            { type: "link", to: "3f-blue-corner", yaw: 129, pitch: -17, label: "Blue Corner", targetYaw: -84 }
+            { type: "link", to: "3f-activity-area", yaw: 6, pitch: -12, label: "Activity Area", targetYaw: 30 },
+            { type: "link", to: "3f-computer-lab", yaw: -60, pitch: -5, mount: "wall", label: "Computer Lab", targetYaw: 55 },
+            { type: "link", to: "3f-meeting-pod", yaw: -114, pitch: -1, mount: "wall", label: "Meeting Pod", targetYaw: -100 },
+            { type: "link", to: "3f-kids-lounge", yaw: -174, pitch: -12, icon: "kids", label: "Kids Lounge", targetYaw: 120 }
           ]
         },
         {
           id: "3f-activity-area",
           title: "Activity Area",
-          image: "photos/3f-activity-area.jpg?v=c9ae7da8",
-          thumb: "thumbs/3f-activity-area.jpg?v=a19ba878",
-          limit: [-126, 152],          // turn only this far (the photographer stands behind)
-          closest: 70,                 // zoom in only this far (this picture comes from a small video)
-          start: { yaw: 25, pitch: -4, hfov: 100 },
+          image: "photos/3f-activity-area.jpg?v=e4708851",
+          thumb: "thumbs/3f-activity-area.jpg?v=9518fe04",
+          start: { yaw: 68, pitch: -5, hfov: 100 },
           hotspots: [
-            { type: "link", to: "3f-activity-room", yaw: -14, pitch: -6, mount: "wall", label: "Activity Room", targetYaw: 45 },
-            { type: "link", to: "3f-step-seating", yaw: 133, pitch: -13, label: "Step Seating", targetYaw: 97 }
+            { type: "link", to: "3f-activity-room", yaw: -30, pitch: -6, mount: "wall", label: "Activity Room", targetYaw: 0 },
+            { type: "link", to: "3f-step-seating", yaw: -173, pitch: -12, label: "Step Seating", targetYaw: 150 }
           ]
         },
         {
           id: "3f-activity-room",
           title: "Activity Room",
-          image: "photos/3f-activity-room.jpg?v=99fd65ed",
-          thumb: "thumbs/3f-activity-room.jpg?v=0485afed",
-          limit: [-145, 146],          // turn only this far (the photographer stands behind)
-          closest: 70,                 // zoom in only this far (this picture comes from a small video)
-          start: { yaw: 0, pitch: -6, hfov: 100 },
+          image: "photos/3f-activity-room.jpg?v=4d8ecb9f",
+          thumb: "thumbs/3f-activity-room.jpg?v=bb285518",
+          start: { yaw: 0, pitch: -8, hfov: 100 },
           hotspots: [
-            { type: "link", to: "3f-activity-area", yaw: -135, pitch: -11, label: "Activity Area", targetYaw: 102 }
+            { type: "link", to: "3f-activity-area", yaw: -155, pitch: -7, mount: "wall", label: "Activity Area", targetYaw: 68 }
           ]
         }
       ]
@@ -614,7 +654,7 @@ window.TOUR_DATA = {
           hotspots: [
             { type: "link", to: "4f-lounge", yaw: 3, pitch: -16, label: "IT Park Lounge", targetYaw: -86 },
             { type: "link", to: "g-stairs", yaw: -99, pitch: -6, mount: "wall", label: "Lift · Ground Floor", targetYaw: -150 },
-            { type: "link", to: "3f-lift-lobby", yaw: 72, pitch: -16, mount: "wall", label: "Stairs to 3rd Floor", targetYaw: -10 }
+            { type: "link", to: "3f-stairs-success", yaw: 72, pitch: -16, mount: "wall", label: "Stairs to 3rd Floor", targetYaw: -30 }
           ]
         },
         {
@@ -723,4 +763,4 @@ window.TOUR_DATA = {
   ]
 };
 
-window.TOUR_HD = {"cols":8,"rows":4,"w":1488,"h":992,"url":"hd/","v":"?v=b4c34afe","places":["1f-ac-lab","1f-admin-office","1f-bike-lab","1f-bike-repairing-lab","1f-electrician-lab","1f-electrician-plumber-labs","1f-entrance","1f-lift-lobby","1f-mobile-lab","1f-office","1f-plumber-lab","1f-reception-lounge","1f-stairs-grind","1f-vocational-corner","2f-auditorium","2f-boardroom","2f-central-lounge","2f-garden-lounge","2f-green-corridor","2f-lift-lobby","2f-lounge","2f-main-hall","2f-meeting-corner","2f-prayer-area","2f-reception","2f-sofa-lounge","2f-training-hall","4f-boardroom","4f-boardroom-side","4f-computer-lab-1","4f-computer-lab-2","4f-computer-labs","4f-labs-corridor","4f-lift-lobby","4f-lounge","4f-think-corner","4f-work-booths","g-entrance-ramp","g-main-gate","g-saylani-entrance","g-stairs","g-stairs-tomorrow"]};
+window.TOUR_HD = {"cols":8,"rows":4,"w":1488,"h":992,"url":"hd/","v":"?v=628a882a","places":["1f-ac-lab","1f-admin-office","1f-bike-lab","1f-bike-repairing-lab","1f-electrician-lab","1f-electrician-plumber-labs","1f-entrance","1f-lift-lobby","1f-mobile-lab","1f-office","1f-plumber-lab","1f-reception-lounge","1f-stairs-grind","1f-vocational-corner","2f-auditorium","2f-boardroom","2f-central-lounge","2f-garden-lounge","2f-green-corridor","2f-lift-lobby","2f-lounge","2f-main-hall","2f-meeting-corner","2f-prayer-area","2f-reception","2f-sofa-lounge","2f-stairs-hustle","2f-training-hall","3f-activity-area","3f-activity-room","3f-blue-corner","3f-computer-lab","3f-garden-corner","3f-kids-lounge","3f-lift-lobby","3f-lobby","3f-meeting-pod","3f-office","3f-reception","3f-stairs-success","3f-step-seating","4f-boardroom","4f-boardroom-side","4f-computer-lab-1","4f-computer-lab-2","4f-computer-labs","4f-labs-corridor","4f-lift-lobby","4f-lounge","4f-think-corner","4f-work-booths","g-entrance-ramp","g-main-gate","g-saylani-entrance","g-stairs","g-stairs-tomorrow"]};
