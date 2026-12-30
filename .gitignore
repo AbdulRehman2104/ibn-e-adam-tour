@@ -1,0 +1,13 @@
+# Camera originals and videos (very large, not needed for the tour)
+/IBNEADAM/
+/original/
+/2nd-floor-photos/
+*.insv
+*.lrv
+
+# Built kiosk files: made with  node build.mjs  (the one-file tour is over GitHub's 100 MB limit)
+/Ibn-e-Adam-Tour.html
+/Ibn-e-Adam-Kiosk/
+
+/.claude/
+*.exe
