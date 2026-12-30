@@ -36,8 +36,8 @@ window.TOUR_DATA = {
     homeScene: "g-main-gate",      // photo that turns slowly behind the home screen
     // places the guided tour stops at, in this order (leave out to visit every place)
     tour: [
-      "g-main-gate", "g-entrance-ramp",
-      "1f-reception-lounge", "1f-vocational-corner", "1f-bike-lab", "1f-mobile-lab",
+      "g-main-gate", "g-saylani-entrance", "g-entrance-ramp",
+      "1f-reception-lounge", "1f-entrance", "1f-vocational-corner", "1f-bike-lab", "1f-mobile-lab",
       "2f-lounge", "2f-garden-lounge", "2f-central-lounge", "2f-boardroom", "2f-training-hall",
       "3f-lobby", "3f-kids-lounge", "3f-computer-lab", "3f-activity-room",
       "4f-lounge", "4f-work-booths", "4f-boardroom", "4f-computer-lab-1", "4f-computer-lab-2"
@@ -64,8 +64,20 @@ window.TOUR_DATA = {
           start: { yaw: 2, pitch: 22, hfov: 116 },
           hotspots: [
             { type: "link", to: "g-stairs", yaw: 30, pitch: -1, mount: "wall", label: "Stairs & Lift", targetYaw: 40 },
-            { type: "link", to: "g-entrance-ramp", yaw: -34, pitch: -8, label: "Entrance Ramp", targetYaw: 0 },
+            { type: "link", to: "g-saylani-entrance", yaw: -34, pitch: -8, label: "Saylani Entrance", targetYaw: -3 },
             { type: "info", yaw: 3, pitch: 35, title: "Saylani Ibn-e-Adam IT Park", text: "Four floors of training:\n1 · SMVT\n2 · SBIL\n3 · Techno Kids\n4 · IT Park" }
+          ]
+        },
+        {
+          id: "g-saylani-entrance",
+          title: "Saylani Entrance",
+          image: "photos/g-saylani-entrance.jpg?v=c4cec247",
+          thumb: "thumbs/g-saylani-entrance.jpg?v=6456d07a",
+          outdoor: true,
+          start: { yaw: -3, pitch: 8, hfov: 105 },
+          hotspots: [
+            { type: "link", to: "g-entrance-ramp", yaw: -4, pitch: -9, label: "Entrance Ramp", targetYaw: 0 },
+            { type: "link", to: "g-main-gate", yaw: 122, pitch: -13, label: "Main Gate", targetYaw: 2 }
           ]
         },
         {
@@ -77,7 +89,7 @@ window.TOUR_DATA = {
           start: { yaw: 0, pitch: -4, hfov: 100 },
           hotspots: [
             { type: "link", to: "1f-reception-lounge", yaw: 0, pitch: -7, mount: "wall", label: "Reception · 1st Floor", targetYaw: 12 },
-            { type: "link", to: "g-main-gate", yaw: -120, pitch: -16, label: "Main Gate", targetYaw: 2 },
+            { type: "link", to: "g-saylani-entrance", yaw: -120, pitch: -16, label: "Saylani Entrance", targetYaw: -3 },
             { type: "info", yaw: -40, pitch: 3, title: "Words on the wall", text: "The ramp up to the 1st floor is lined with words on education from Nelson Mandela, Albert Einstein and Muhammad Ali Jinnah." }
           ]
         },
@@ -88,9 +100,21 @@ window.TOUR_DATA = {
           thumb: "thumbs/g-stairs.jpg?v=c52ff345",
           start: { yaw: 40, pitch: -4, hfov: 100 },
           hotspots: [
-            { type: "link", to: "1f-lift-lobby", yaw: 47, pitch: -14, mount: "wall", label: "Stairs to 1st Floor", targetYaw: -50 },
+            { type: "link", to: "g-stairs-tomorrow", yaw: 47, pitch: -14, mount: "wall", label: "Stairs to 1st Floor", targetYaw: 40 },
             { type: "link", to: "4f-lift-lobby", yaw: 97, pitch: -6, mount: "wall", label: "Lift · 4th Floor", targetYaw: 81 },
             { type: "link", to: "g-main-gate", yaw: 178, pitch: -10, mount: "wall", label: "Main Gate", targetYaw: 2 }
+          ]
+        },
+        {
+          id: "g-stairs-tomorrow",
+          title: "Tomorrow Wall",
+          image: "photos/g-stairs-tomorrow.jpg?v=e5188abb",
+          thumb: "thumbs/g-stairs-tomorrow.jpg?v=35e8a893",
+          start: { yaw: 40, pitch: 4, hfov: 105 },
+          hotspots: [
+            { type: "link", to: "1f-lift-lobby", yaw: 15, pitch: 1, mount: "wall", label: "1st Floor", targetYaw: -50 },
+            { type: "link", to: "g-stairs", yaw: -15, pitch: -22, mount: "wall", label: "Stairs & Lift", targetYaw: -150 },
+            { type: "info", yaw: 178, pitch: -12, title: "Tomorrow", text: "The word painted on the stairs up to the 1st floor: a mystical land where 99% of all human productivity, motivation and achievement is stored." }
           ]
         }
       ]
@@ -110,22 +134,23 @@ window.TOUR_DATA = {
           thumb: "thumbs/1f-lift-lobby.jpg?v=f8ccd279",
           start: { yaw: -46, pitch: -3, hfov: 100 },
           hotspots: [
-            { type: "link", to: "2f-lift-lobby", yaw: 37, pitch: -8, mount: "wall", label: "Stairs to 2nd Floor", targetYaw: -100 },
-            { type: "link", to: "g-stairs", yaw: -1, pitch: -26, mount: "wall", label: "Stairs · Main Gate", targetYaw: -150 },
+            { type: "link", to: "1f-stairs-grind", yaw: 37, pitch: -8, mount: "wall", label: "Stairs to 2nd Floor", targetYaw: 40 },
+            { type: "link", to: "g-stairs-tomorrow", yaw: -1, pitch: -26, mount: "wall", label: "Stairs · Main Gate", targetYaw: -50 },
             { type: "link", to: "g-stairs", yaw: 150, pitch: -5, mount: "wall", label: "Lift · Ground Floor", targetYaw: -150 },
-            { type: "link", to: "1f-entrance", yaw: -40, pitch: -22, label: "SMVT Entrance", targetYaw: 81.0 },
+            { type: "link", to: "1f-electrician-plumber-labs", yaw: -40, pitch: -22, label: "SMVT Labs", targetYaw: 90 },
             { type: "info", yaw: -44, pitch: 14, title: "Floor directory", text: "1 · SMVT\n2 · SBIL\n3 · Techno Kids\n4 · IT Park" }
           ]
         },
         {
-          id: "1f-entrance",
-          title: "SMVT Entrance",
-          image: "photos/1f-entrance.jpg?v=09a5b1b6",
-          thumb: "thumbs/1f-entrance.jpg?v=3ab09361",
-          start: { yaw: -3.6, pitch: -8.0, hfov: 100 },
+          id: "1f-stairs-grind",
+          title: "Grind Wall",
+          image: "photos/1f-stairs-grind.jpg?v=46f6195f",
+          thumb: "thumbs/1f-stairs-grind.jpg?v=82f62f55",
+          start: { yaw: 40, pitch: 4, hfov: 105 },
           hotspots: [
-            { type: "link", to: "1f-lift-lobby", yaw: -99.0, pitch: -25.2, label: "Lift Lobby", targetYaw: 142 },
-            { type: "link", to: "1f-electrician-plumber-labs", yaw: -3.6, pitch: -36.0, label: "SMVT Labs", targetYaw: 90 }
+            { type: "link", to: "2f-lift-lobby", yaw: 12, pitch: 7, mount: "wall", label: "2nd Floor", targetYaw: -100 },
+            { type: "link", to: "1f-lift-lobby", yaw: -15, pitch: -24, mount: "wall", label: "1st Floor", targetYaw: -50 },
+            { type: "info", yaw: 178, pitch: -12, title: "Grind", text: "The word painted on the stairs up to the 2nd floor: hard, focused work, done consistently over a period of time." }
           ]
         },
         {
@@ -137,8 +162,8 @@ window.TOUR_DATA = {
           hotspots: [
             { type: "link", to: "1f-plumber-lab", yaw: 79, pitch: -10, mount: "wall", label: "Plumber Lab", targetYaw: -144 },
             { type: "link", to: "1f-electrician-lab", yaw: 50, pitch: -14, mount: "wall", label: "Electrician Lab", targetYaw: -172 },
-            { type: "link", to: "1f-entrance", yaw: -68, pitch: -8, mount: "wall", label: "SMVT Entrance", targetYaw: 176.4 },
-            { type: "link", to: "1f-mobile-repairing-lab", yaw: 176, pitch: -16, label: "Mobile Lab Corridor", targetYaw: -175 },
+            { type: "link", to: "1f-lift-lobby", yaw: -68, pitch: -8, mount: "wall", label: "Lift Lobby", targetYaw: 142 },
+            { type: "link", to: "1f-vocational-corner", yaw: 176, pitch: -16, label: "Vocational Corner", targetYaw: -110 },
             { type: "info", yaw: 24, pitch: 15, title: "Electrician Lab", text: "Hands-on lab for the SMVT Electrician course." },
             { type: "info", yaw: 78, pitch: 21, title: "Plumber Lab", text: "Hands-on lab for the SMVT Plumbing Technician course." }
           ]
@@ -166,15 +191,16 @@ window.TOUR_DATA = {
           ]
         },
         {
-          id: "1f-mobile-repairing-lab",
-          title: "Mobile Lab Corridor",
-          image: "photos/1f-mobile-repairing-lab.jpg?v=74fa3af6",
-          thumb: "thumbs/1f-mobile-repairing-lab.jpg?v=64df8b51",
-          start: { yaw: 104, pitch: -6, hfov: 100 },
+          id: "1f-vocational-corner",
+          title: "Vocational Corner",
+          image: "photos/1f-vocational-corner.jpg?v=74fa3af6",
+          thumb: "thumbs/1f-vocational-corner.jpg?v=6bde4196",
+          start: { yaw: -64, pitch: -4, hfov: 105 },
           hotspots: [
             { type: "link", to: "1f-mobile-lab", yaw: 143, pitch: -10, mount: "wall", label: "Mobile Repairing Lab", targetYaw: 40 },
             { type: "link", to: "1f-electrician-plumber-labs", yaw: 5, pitch: -14, label: "Electrician & Plumber Labs", targetYaw: 40 },
-            { type: "link", to: "1f-vocational-corner", yaw: -92, pitch: -20, label: "Vocational Corner", targetYaw: 23.4 },
+            { type: "link", to: "1f-bike-repairing-lab", yaw: 179, pitch: -14, label: "Bike & AC Labs", targetYaw: 173 },
+            { type: "info", yaw: -34, pitch: 20, title: "Vocational Education", text: "Career · Development · Practical\nLifelong · Professional · Industry" },
             { type: "info", yaw: 92, pitch: 20, title: "Mobile Repairing Lab", text: "Hands-on lab for the SMVT Mobile Repairing course." }
           ]
         },
@@ -185,20 +211,8 @@ window.TOUR_DATA = {
           thumb: "thumbs/1f-mobile-lab.jpg?v=79372b51",
           start: { yaw: 30, pitch: -2, hfov: 100 },
           hotspots: [
-            { type: "link", to: "1f-mobile-repairing-lab", yaw: -140, pitch: -6, mount: "wall", label: "Mobile Lab Corridor", targetYaw: -37 },
+            { type: "link", to: "1f-vocational-corner", yaw: -140, pitch: -6, mount: "wall", label: "Vocational Corner", targetYaw: -60 },
             { type: "info", yaw: 108, pitch: 16, title: "Mobile Repairing Lab", text: "Hands-on lab for the SMVT Mobile Repairing course, with a microscope at every work place." }
-          ]
-        },
-        {
-          id: "1f-vocational-corner",
-          title: "Vocational Corner",
-          image: "photos/1f-vocational-corner.jpg?v=6928ae96",
-          thumb: "thumbs/1f-vocational-corner.jpg?v=6bd2811b",
-          start: { yaw: 32.4, pitch: -8.0, hfov: 100 },
-          hotspots: [
-            { type: "link", to: "1f-mobile-repairing-lab", yaw: -156.6, pitch: -27.0, label: "Mobile Lab Corridor", targetYaw: 88 },
-            { type: "link", to: "1f-bike-repairing-lab", yaw: 144.0, pitch: -27.0, label: "Bike & AC Labs", targetYaw: 173 },
-            { type: "info", yaw: 83.7, pitch: 8.1, title: "Vocational Education", text: "Career · Development · Practical\nLifelong · Professional · Industry" }
           ]
         },
         {
@@ -210,8 +224,8 @@ window.TOUR_DATA = {
           hotspots: [
             { type: "link", to: "1f-bike-lab", yaw: 36, pitch: -12, mount: "wall", label: "Bike Repairing Lab", targetYaw: -50 },
             { type: "link", to: "1f-ac-lab", yaw: -39, pitch: -12, mount: "wall", label: "AC & Refrigeration Lab", targetYaw: 39 },
-            { type: "link", to: "1f-vocational-corner", yaw: -7, pitch: -13, label: "Vocational Corner", targetYaw: -36.0 },
-            { type: "link", to: "1f-admin-office", yaw: 172, pitch: -14, label: "Office & Course Board", targetYaw: -180 },
+            { type: "link", to: "1f-vocational-corner", yaw: -7, pitch: -13, label: "Vocational Corner", targetYaw: -40 },
+            { type: "link", to: "1f-admin-office", yaw: 172, pitch: -14, label: "Office Corridor", targetYaw: -180 },
             { type: "info", yaw: 72, pitch: 20, title: "Bike Repairing Lab", text: "Hands-on workshop for the SMVT Bike Repairing course." }
           ]
         },
@@ -239,15 +253,14 @@ window.TOUR_DATA = {
         },
         {
           id: "1f-admin-office",
-          title: "Office & Course Board",
+          title: "Office Corridor",
           image: "photos/1f-admin-office.jpg?v=a7c8b02c",
           thumb: "thumbs/1f-admin-office.jpg?v=c08c9654",
           start: { yaw: 40, pitch: -5, hfov: 100 },
           hotspots: [
             { type: "link", to: "1f-office", yaw: -140, pitch: -10, mount: "wall", label: "Office", targetYaw: -23 },
             { type: "link", to: "1f-bike-repairing-lab", yaw: 0, pitch: -14, label: "Bike & AC Labs", targetYaw: -8 },
-            { type: "link", to: "1f-reception-lounge", yaw: 88, pitch: -17, label: "Reception & Lounge", targetYaw: -40 },
-            { type: "info", yaw: 56, pitch: 14, title: "SMVT courses", text: "Bike Repairing\nElectrician\nMobile Repairing\nPlumbing Technician\nAC & Refrigeration" }
+            { type: "link", to: "1f-entrance", yaw: 88, pitch: -17, label: "SMVT Entrance", targetYaw: -165 }
           ]
         },
         {
@@ -257,7 +270,7 @@ window.TOUR_DATA = {
           thumb: "thumbs/1f-office.jpg?v=65d1c167",
           start: { yaw: 6, pitch: -4, hfov: 100 },
           hotspots: [
-            { type: "link", to: "1f-admin-office", yaw: 157, pitch: -12, label: "Office & Course Board", targetYaw: 40 }
+            { type: "link", to: "1f-admin-office", yaw: 157, pitch: -12, label: "Office Corridor", targetYaw: 40 }
           ]
         },
         {
@@ -268,8 +281,20 @@ window.TOUR_DATA = {
           start: { yaw: 54, pitch: -5, hfov: 100 },
           hotspots: [
             { type: "link", to: "g-entrance-ramp", yaw: -168, pitch: -8, mount: "wall", label: "Ramp · Main Gate", targetYaw: -80 },
-            { type: "link", to: "1f-admin-office", yaw: 104, pitch: -14, label: "Office & Course Board", targetYaw: -50 },
+            { type: "link", to: "1f-entrance", yaw: 104, pitch: -14, label: "SMVT Entrance", targetYaw: 40 },
             { type: "info", yaw: 154, pitch: 10, title: "Supported by TİKA", text: "This simulator-assisted vocational training workshop for youth employment and skills enhancement was set up by the Turkish Cooperation and Coordination Agency (TİKA), a gift from the people of Türkiye, September 2026." }
+          ]
+        },
+        {
+          id: "1f-entrance",
+          title: "SMVT Entrance",
+          image: "photos/1f-entrance.jpg?v=0f1c6947",
+          thumb: "thumbs/1f-entrance.jpg?v=e07c22a4",
+          start: { yaw: 52, pitch: 12, hfov: 110 },
+          hotspots: [
+            { type: "link", to: "1f-reception-lounge", yaw: -171, pitch: -9, mount: "wall", label: "Reception & Lounge", targetYaw: -40 },
+            { type: "link", to: "1f-admin-office", yaw: 6, pitch: -17, label: "Office & Labs", targetYaw: -50 },
+            { type: "info", yaw: 84, pitch: -12, title: "SMVT courses", text: "Bike Repairing\nElectrician\nMobile Repairing\nPlumbing Technician\nAC & Refrigeration" }
           ]
         }
       ]
@@ -290,7 +315,7 @@ window.TOUR_DATA = {
           hotspots: [
             { type: "link", to: "2f-lounge", yaw: 3, pitch: -16, label: "SBIL Lounge", targetYaw: -177 },
             { type: "link", to: "g-stairs", yaw: -105, pitch: -6, mount: "wall", label: "Lift · Ground Floor", targetYaw: -150 },
-            { type: "link", to: "1f-lift-lobby", yaw: 80, pitch: -14, mount: "wall", label: "Stairs to 1st Floor", targetYaw: -50 },
+            { type: "link", to: "1f-stairs-grind", yaw: 78, pitch: -18, mount: "wall", label: "Stairs to 1st Floor", targetYaw: -50 },
             { type: "link", to: "3f-lift-lobby", yaw: 116, pitch: -4, mount: "wall", label: "Stairs to 3rd Floor", targetYaw: 0 }
           ]
         },
@@ -698,4 +723,4 @@ window.TOUR_DATA = {
   ]
 };
 
-window.TOUR_HD = {"cols":8,"rows":4,"w":1488,"h":992,"url":"hd/","v":"?v=236064f5","places":["1f-ac-lab","1f-admin-office","1f-bike-lab","1f-bike-repairing-lab","1f-electrician-lab","1f-electrician-plumber-labs","1f-lift-lobby","1f-mobile-lab","1f-mobile-repairing-lab","1f-office","1f-plumber-lab","1f-reception-lounge","2f-auditorium","2f-boardroom","2f-central-lounge","2f-garden-lounge","2f-green-corridor","2f-lift-lobby","2f-lounge","2f-main-hall","2f-meeting-corner","2f-prayer-area","2f-reception","2f-sofa-lounge","2f-training-hall","4f-boardroom","4f-boardroom-side","4f-computer-lab-1","4f-computer-lab-2","4f-computer-labs","4f-labs-corridor","4f-lift-lobby","4f-lounge","4f-think-corner","4f-work-booths","g-entrance-ramp","g-main-gate","g-stairs"]};
+window.TOUR_HD = {"cols":8,"rows":4,"w":1488,"h":992,"url":"hd/","v":"?v=b4c34afe","places":["1f-ac-lab","1f-admin-office","1f-bike-lab","1f-bike-repairing-lab","1f-electrician-lab","1f-electrician-plumber-labs","1f-entrance","1f-lift-lobby","1f-mobile-lab","1f-office","1f-plumber-lab","1f-reception-lounge","1f-stairs-grind","1f-vocational-corner","2f-auditorium","2f-boardroom","2f-central-lounge","2f-garden-lounge","2f-green-corridor","2f-lift-lobby","2f-lounge","2f-main-hall","2f-meeting-corner","2f-prayer-area","2f-reception","2f-sofa-lounge","2f-training-hall","4f-boardroom","4f-boardroom-side","4f-computer-lab-1","4f-computer-lab-2","4f-computer-labs","4f-labs-corridor","4f-lift-lobby","4f-lounge","4f-think-corner","4f-work-booths","g-entrance-ramp","g-main-gate","g-saylani-entrance","g-stairs","g-stairs-tomorrow"]};
