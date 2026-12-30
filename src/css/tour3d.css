@@ -85,11 +85,11 @@ body.kiosk {
   transition: opacity .5s;
 }
 .boot.done { opacity: 0; pointer-events: none; }
-.boot svg { width: 6.875rem; overflow: visible; }
-.boot g { animation: boot 1.8s calc(var(--i) * .13s) cubic-bezier(.3, 0, .2, 1) infinite alternate; }
-.boot path { fill: #0e3c86; }
-.boot .t { fill: var(--accent); stroke: var(--deep); stroke-width: 1.5; }
-.boot g:last-child .t { fill: #fff; }
+.boot svg, .k-rising svg { width: 6.875rem; overflow: visible; }
+.boot g, .k-rising g { animation: boot 1.8s calc(var(--i) * .13s) cubic-bezier(.3, 0, .2, 1) infinite alternate; }
+.boot path, .k-rising path { fill: #0e3c86; }
+.boot .t, .k-rising .t { fill: var(--accent); stroke: var(--deep); stroke-width: 1.5; }
+.boot g:last-child .t, .k-rising g:last-child .t { fill: #fff; }
 @keyframes boot { from { transform: none; } to { transform: translateY(calc((var(--i) - 4) * 0.5625rem)); } }
 
 /* ============================================================
@@ -642,7 +642,7 @@ body.kiosk {
   .touring .topbar-actions #planetBtn { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .hs *, .hs *::after, .k-card, .kiosk .info-card, .boot g { animation: none !important; }
+  .hs *, .hs *::after, .k-card, .kiosk .info-card, .boot g, .k-rising g { animation: none !important; }
 }
 /* small laptop screens: tighter cards, so six of them fit without scrolling */
 @media (max-height: 800px) {
@@ -658,3 +658,30 @@ body.kiosk {
   .k-small .k-lift { gap: 0; padding: 0.1875rem; }
   .kiosk.k-small .k-tab { min-width: 3.25rem; padding: 0 0.125rem; }
 }
+
+/* ============================================================
+ *  PHONES (and computers that cannot keep up): set in kiosk.js
+ *  Same controls, but nothing that has to be worked out again for
+ *  every picture: no blur, no layers in depth, nothing that never stops moving.
+ * ============================================================ */
+.k-lite { --glass-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 0.1875rem 0.5rem rgba(4, 15, 36, .34); }
+.k-lite .k-stage { position: relative; }
+.kiosk.k-lite:not(.k-no3d) .k-home { background: linear-gradient(#0a2147, #1b3a6c 34%, #0b2146 50%, var(--deep)); }
+.k-lite .k-building { transition: opacity .6s; }
+.k-building.waits { opacity: 0; }
+.k-rising { position: absolute; inset: 0; display: grid; place-items: center; transition: opacity .4s; }
+.k-rising.done { opacity: 0; }
+.k-rising svg { width: 5.5rem; opacity: .8; }
+.k-lite .hs-obj, .k-lite .hs-slab, .k-lite .hs-halo, .k-lite .hs-go svg { animation: none; }
+.k-lite .hs-obj { perspective: none; }
+.k-lite .hs-slab { transform-style: flat; }
+.k-lite .hs-slab i, .k-lite .hs-face::after { display: none; }
+.k-lite .hs-face { box-shadow: inset 0 0 0 0.125rem rgba(255, 255, 255, .92); }
+.k-lite .hs-link .hs-face, .k-lite .hs-wall .hs-face { background: radial-gradient(120% 70% at 50% -12%, rgba(255, 255, 255, .55), rgba(255, 255, 255, 0) 62%), var(--accent); }
+.k-lite .hs-face svg { filter: none; }
+.k-lite .hs-halo { inset: 0; opacity: 1; box-shadow: 0 0.3125rem 0 var(--accent-edge), 0 0.625rem 1rem rgba(4, 15, 36, .42); }     /* the thickness of the button and its shadow */
+.k-lite .hs-info .hs-halo { box-shadow: 0 0.25rem 0 #9db6dc, 0 0.5rem 0.875rem rgba(4, 15, 36, .38); }
+.k-lite .hs-badge { box-shadow: none; }
+.k-lite .hs-ground { box-shadow: inset 0 0 0 0.125rem rgba(214, 232, 255, .5); transform: scaleY(.42); }
+.k-lite .brand img { filter: none; }
+.k-lite .hint, .k-lite .toast { background: var(--sheen), #0c2450; }                 /* nothing shows through the text */

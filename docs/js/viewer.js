@@ -84,6 +84,7 @@
     var minHfov = defaults.minHfov || 40, maxHfov = defaults.maxHfov || 120;
     var fadeMs = defaults.sceneFadeDuration == null ? 800 : defaults.sceneFadeDuration;
     var walkFx = defaults.walkTransition !== false;
+    var LITE = !!window.TOUR_LITE;            // phones: fewer pixels, little kept in memory, one thing at a time
     // the tripod straight below the camera is painted over with the floor around it
     var nadirRad = defaults.nadirPatch > 0 ? Math.min(defaults.nadirPatch, 40) * DEG : 0;
 
@@ -186,6 +187,7 @@
     var WEB = !!(window.TOUR_HD && window.TOUR_HD.url);      // the photos are separate files on a website
     function getImage(id, cb) {
       var e = images[id];
+      if (LITE && !e && textures[id]) { if (cb) cb({ ready: true }); return; }             // already on the graphics card
       if (!e) {
         e = images[id] = { ready: false, error: null, waiters: [] };
         var img = new Image();
@@ -246,6 +248,7 @@
       }
       textures[id] = cssMode ? images[id].cube : makeTexture(images[id].img);
       texOrder.push(id);
+      if (LITE && !cssMode && scenes[id].type !== 'photo') delete images[id];              // the unpacked photo is not needed twice
       var spare = texOrder.filter(function (k) { return k !== currentId && !(prev && prev.id === k); });
       while (texOrder.length > (cssMode ? 2 : 3) && spare.length) {          // free GPU memory of rooms visited long ago
         var old = spare.shift();
@@ -259,10 +262,17 @@
     function preloadLinks(id) {
       if (cssMode) return;                                // CSS mode: keep memory low, build rooms on demand
       var next = (scenes[id].hotSpots || []).filter(function (h) { return h.sceneId && scenes[h.sceneId]; }).map(function (h) { return h.sceneId; });
-      (function step() {                                  // one after the other, so a place with many arrows does not choke the computer
-        if (WEB && urgent) return setTimeout(step, 200);
-        if (next.length && currentId === id) getImage(next.shift(), step);
-      })();
+      function step() {                                   // one after the other, so a place with many arrows does not choke the computer
+        if (currentId !== id) return;
+        if (WEB && (urgent || (LITE && hd.busy))) return setTimeout(step, 200);
+        if (next.length) getImage(next.shift(), step);
+      }
+      if (!LITE) return step();
+      // phones: only the two ways on nearest to the view, after the place itself is sharp; photos nobody walked to are forgotten
+      var off = {}; scenes[id].hotSpots.forEach(function (h) { if (h.sceneId) off[h.sceneId] = Math.abs(normYaw(h.yaw - view.yaw)); });
+      next = next.sort(function (a, b) { return off[a] - off[b]; }).slice(0, 2);
+      Object.keys(images).forEach(function (k) { if (images[k].ready && k !== id && next.indexOf(k) < 0 && scenes[k].type !== 'photo') delete images[k]; });
+      setTimeout(step, 2500);
     }
 
     // ---------- full-size photo ----------
@@ -271,7 +281,7 @@
     var HDINFO = window.TOUR_HD || null;      // { cols, rows, w, h } size of one piece; the pieces are in <script id="hd-..."> or, on the website, files below TOUR_HD.url
     var hd = { id: null, tex: null, mix: 0, run: 0, busy: false, look: 0, ok: isGL2 && !!HDINFO, w: 0, h: 0 };
     if (hd.ok) {
-      var small = navigator.deviceMemory && navigator.deviceMemory <= 4;      // little memory: 8192 wide instead of 11904
+      var small = navigator.deviceMemory && navigator.deviceMemory <= (LITE ? 2 : 4);      // little memory: 8192 wide instead of 11904 (phones: 4096 instead of 5952)
       hd.w = Math.min(HDINFO.w, Math.floor(maxTex / HDINFO.cols), small ? 1024 : 1e9);
       hd.h = Math.round(HDINFO.h * hd.w / HDINFO.w);
       gl.uniform1i(U.hd, 1);
@@ -302,7 +312,7 @@
         if (web && (urgent || paused)) { setTimeout(unpack, 200); return; }
         var i = next++;
         if (web) {
-          fetch(HDINFO.url + id + '/' + Math.floor(i / HDINFO.cols) + (i % HDINFO.cols) + '.jpg' + (HDINFO.v || ''), { priority: 'low' }).then(function (a) { if (!a.ok) throw a.status; return a.blob(); }).then(function (b) { return show(i, b); })
+          fetch(HDINFO.url + id + '/' + Math.floor(i / HDINFO.cols) + (i % HDINFO.cols) + (HDINFO.ext || '.jpg') + (HDINFO.v || ''), { priority: 'low' }).then(function (a) { if (!a.ok) throw a.status; return a.blob(); }).then(function (b) { return show(i, b); })
             .catch(function () { if (run === hd.run) { hdDrop(); hd.look = now() + 15000; } });   // connection trouble: the light photo stays, try again later
           return;
         }
@@ -323,7 +333,7 @@
         if (first) { first = false; hd.id = null; hd.mix = 0; dirty = true; }
         var began = now(), r;
         gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, hd.tex);
-        while (now() - began < (anim && anim.lock ? 1 : 6) && (r = ready.shift())) {        // one piece per frame while the view is flying
+        while (now() - began < (LITE || (anim && anim.lock) ? 1 : 6) && (r = ready.shift())) {        // one piece per frame while the view is flying
           gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
           gl.texSubImage2D(gl.TEXTURE_2D, 0, (r[0] % HDINFO.cols) * hd.w, Math.floor(r[0] / HDINFO.cols) * hd.h, gl.RGBA, gl.UNSIGNED_BYTE, r[1]);
           r[1].close(); left--;
@@ -334,14 +344,14 @@
         gl.activeTexture(gl.TEXTURE0);
         if (hd.busy) requestAnimationFrame(put);
       })();
-      for (var j = 0; j < 5; j++) unpack();
+      for (var j = 0; j < (LITE ? 2 : 5); j++) unpack();
     }
     // called on every frame: starts unpacking as soon as the place opens, then lets the sharp photo appear
     function hdStep(t) {
       if (!currentId) return;
       if (hd.id === currentId) {
         if (hd.mix < 1) { hd.mix = clamp((t - hd.since) / 350, 0, 1); dirty = true; }
-      } else if (!hd.busy && !busy && t > hd.look) {
+      } else if (!hd.busy && !busy && t > hd.look && !(LITE && (fading || (anim && anim.lock)))) {      // phones: not while flying
         hd.look = t + 250; hdLoad(currentId);
       }
     }
@@ -422,8 +432,9 @@
       return maxY;
     }
 
+    var sharp = LITE ? 1.75 : 2;                             // pixels per screen point; a phone that cannot keep up gets fewer (see keepPace)
     function resize() {
-      var dpr = Math.min(window.devicePixelRatio || 1, 2);
+      var dpr = Math.min(window.devicePixelRatio || 1, sharp);
       var cw = el.clientWidth || 1, ch = el.clientHeight || 1;
       W = cw; H = ch;
       canvas.width = Math.round(cw * dpr); canvas.height = Math.round(ch * dpr);
@@ -640,7 +651,13 @@
     }
 
     // ---------- main loop ----------
-    var last = now();
+    var last = now(), pace = { ms: 16, n: 0, was: 0 };
+    function keepPace(t) {                                   // phones: below about 26 pictures a second the view is drawn with fewer pixels (30 is normal for an iPhone that saves battery)
+      var gap = t - pace.was; pace.was = t;
+      if (gap > 200 || fading || hd.busy || sharp <= 1) return;
+      pace.ms += (gap - pace.ms) * .06;
+      if (++pace.n > 50 && pace.ms > 38) { sharp = Math.max(1, sharp * .76); pace.n = 0; pace.ms = 16; resize(); }
+    }
     function frame() {
       requestAnimationFrame(frame);               // asked for first: one bad frame must never stop the picture for good
       var t = now(), dt = Math.min(64, t - last); last = t;
@@ -713,6 +730,7 @@
         }
         placeHotspots();
         fire('viewchange', view.yaw, view.pitch, view.hfov);
+        if (LITE) keepPace(t);
       }
     }
     requestAnimationFrame(frame);
@@ -837,7 +855,7 @@
     api.canPlanet = function () { return !cssMode; };
     api.isLimited = function (id) { var s = scenes[id || currentId]; return !!(s && s.limit); };
     api.setPaused = function (on) { if (paused && !on) { last = now(); dirty = true; } paused = on; return api; };
-    api.preload = function (id, cb) { if (scenes[id]) (cb ? need : getImage)(id, function (e) { if (!e.error) upload(id); if (cb) cb(); }); return api; };
+    api.preload = function (id, cb) { if (scenes[id]) (cb ? need : getImage)(id, function (e) { if (!e.error && (cb || !LITE)) upload(id); if (cb) cb(); }); return api; };
     function setPlanet(on) { if (planet !== on) { planet = on; fire('planet', on); } }
     // Photo downloaded, unpacked and on the graphics card, so the move itself runs smoothly
     function ready(id, cb) {
@@ -1032,7 +1050,8 @@
 
     // first scene
     var first = defaults.firstScene || Object.keys(scenes)[0];
-    setTimeout(function () { showScene(first); }, 0);
+    api.begin = function () { if (!currentId && !busy) showScene(first); return api; };
+    if (!defaults.waitForVisitor) setTimeout(api.begin, 0);  // phones: the home screen covers the photo, so it is not loaded for nothing
     return api;
   }
 

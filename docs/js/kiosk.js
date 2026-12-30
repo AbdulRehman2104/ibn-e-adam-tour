@@ -87,21 +87,36 @@
   /* ---------- the 3D building ---------- */
   var css = getComputedStyle(body);
   var building = null;
-  if (window.Building3D && !/[?&#]no3d\b/.test(location.search + location.hash)) {
+  var LITE = !!window.TOUR_LITE, rising = false;            // phones: the home screen is there at once, the building rises a moment later
+  if (LITE) body.classList.add('k-lite', 'k-plain');
+  function makeBuilding() {
+    if (!window.Building3D || /[?&#]no3d\b/.test(location.search + location.hash)) { useBuilding(null); return; }
     // a few places of the floor, spread over all of it, for the pictures on the back wall
     var some = function (list, n) { return list.length <= n ? list : Array.from({ length: n }, function (_, i) { return list[Math.round((i + .5) * list.length / n - .5)]; }); };
-    building = window.Building3D.create($('kBuilding'), {
+    var how = {
       floors: floors.map(function (f) { return { lit: f.scenes.length > 0, photos: some(f.scenes, 5).map(thumbOf) }; }),
       accent: css.getPropertyValue('--accent-3d') || '#2076ee',
       yaw: 18,
-      still: STILL
+      still: STILL,
+      lite: LITE
+    };
+    if (!LITE) { useBuilding(window.Building3D.create($('kBuilding'), how)); return; }
+    rising = true;
+    var mark = el('div', 'k-rising'), sign = document.querySelector('#boot svg');
+    if (sign) mark.appendChild(sign.cloneNode(true));
+    $('kStage').appendChild(mark);
+    $('kBuilding').classList.add('waits');
+    window.Building3D.build($('kBuilding'), how, function () { return atHome && !leaving && !document.querySelector('.boot:not(.done)') && !document.hidden; }, function (b) {
+      rising = false;
+      mark.classList.add('done'); setTimeout(function () { mark.remove(); }, 500);
+      useBuilding(b);
+      if (b && atHome) { b.start(); measureHome(); }
     });
   }
-  body.classList.toggle('k-no3d', !building);
 
   // Lines between the floors of the model and their buttons
   var lines = [];
-  if (building) {
+  function drawLinesOnce() {
     floors.forEach(function (f, i) {
       var g = svg('g', { 'class': 'k-line' + (f.scenes.length ? '' : ' soon') }, $('kLines'));
       lines[i] = { g: g, path: svg('path', {}, g), dot: svg('circle', { r: 5 }, g), tag: svg('g', { 'class': 'k-tag' }, g) };
@@ -155,12 +170,19 @@
     if (!f.scenes.length) { toast(floorLine(f) + ': 360° photos are coming soon'); return; }
     enterFloor(f);
   }
-  if (building) {
+  function useBuilding(b) {
+    building = b;
+    if (window.Kiosk) window.Kiosk.building = b;
+    body.classList.toggle('k-no3d', !b);
+    if (!b) { if (LITE) { viewer.begin(); viewer.setPaused(false); } return; }             // no 3D on this phone: the photo is the background
+    $('kBuilding').classList.remove('waits');
+    drawLinesOnce();
     building.on('frame', drawLines);
     building.on('pick', chooseFloor);
     building.on('hover', function (i) { if (!leaving) focusFloor(i, i >= 0); });
-    building.on('lost', function () { building.stop(); building = null; body.classList.add('k-no3d'); viewer.setPaused && viewer.setPaused(false); });
+    building.on('lost', function () { building.stop(); building = null; body.classList.add('k-no3d'); viewer.setPaused && viewer.setPaused(false); viewer.begin && viewer.begin(); });
   }
+  makeBuilding();
   window.addEventListener('resize', function () { if (building) building.resize(); measureHome(); });
 
   $('kWatch').addEventListener('click', function () {
@@ -207,8 +229,8 @@
     var hs = K.homeScene;
     if (hs && app.sceneInfo(hs) && app.currentScene() !== hs) app.go(hs, { cut: true });
     app.setRotate(true);
-    if (building) {
-      building.reset(); building.start(); measureHome();
+    if (building) { building.reset(); building.start(); measureHome(); }
+    if (building || rising) {
       setTimeout(function () { if (atHome && viewer.setPaused) viewer.setPaused(true); }, 900);   // hidden behind the model
       floors.filter(function (f) { return f.scenes.length; }).slice(0, 2).forEach(function (f) { if (viewer.preload) setTimeout(function () { if (atHome) viewer.preload(f.firstScene || f.scenes[0].id); }, 2600); });
     }
@@ -532,15 +554,15 @@
       svg('circle', { 'class': h.type === 'link' ? 'd-link' : 'd-info', cx: (60 + Math.sin(a) * r).toFixed(1), cy: (60 - Math.cos(a) * r).toFixed(1), r: h.type === 'link' ? 6 : 3.5 }, dots);
     });
   }
-  /* The blur of the glass costs a little on every picture. If this computer stays under about 28 pictures
-     a second while the view turns, the controls keep their look but stop blurring. */
+  /* The blur of the glass and the moving buttons cost a little on every picture. If this computer stays under about
+     28 pictures a second while the view turns, the controls keep their look but stop blurring and moving. */
   var pace = { last: 0, ms: 16, n: 0 };
   function watchPace() {
     var now = performance.now(), gap = now - pace.last;
     pace.last = now;
     if (gap > 250 || document.hidden) return;                // the view stood still, or a photo was opening
     pace.ms += (gap - pace.ms) * .02;
-    if (++pace.n > 150 && pace.ms > 36) { body.classList.add('k-plain'); watchPace = function () {}; }
+    if (++pace.n > 150 && pace.ms > 36) { body.classList.add('k-plain', 'k-lite'); watchPace = function () {}; }
   }
   viewer.on('viewchange', function (yaw, pitch, hfov) {
     if (atHome) return;
@@ -610,7 +632,7 @@
 
   lastTouch = Date.now() - 4000;
   layout(true);
-  updateFloorUI(app.currentScene());
+  if (!LITE || app.isEditing()) updateFloorUI(app.currentScene());      // phones: the lists are made when a floor is opened
   if (!app.isEditing()) showHome();
 
   // The opening animation starts when the page is really on screen

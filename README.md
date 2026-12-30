@@ -15,7 +15,8 @@ Virtual tour of the Saylani IT Ibn-e-Adam IT Park in Karachi: the main gate and 
 ## Changing something
 
 1. Edit the files in `src/`.
-2. Website: run `node build-web.mjs`, then commit and push. The live page updates after a minute or two.
-3. Kiosk: run `node build.mjs`. It makes `Ibn-e-Adam-Tour.html`, the whole tour in one file that works without internet.
+2. New or changed photos: run `python make-phone.py`. It makes `src/phone/`, the light photos the website gives to phones.
+3. Website: run `node build-web.mjs`, then commit and push. The live page updates after a minute or two.
+4. Kiosk: run `node build.mjs`. It makes `Ibn-e-Adam-Tour.html`, the whole tour in one file that works without internet.
 
 The kiosk file is larger than GitHub allows, so it is not stored here.

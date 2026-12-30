@@ -204,7 +204,8 @@
       maxHfov: 120,
       autoRotate: rotating ? ROTATE_SPEED : 0,
       autoRotateInactivityDelay: KIOSK ? 15000 : 6000,
-      nadirPatch: DATA.nadirPatch || 0
+      nadirPatch: DATA.nadirPatch || 0,
+      waitForVisitor: !!(KIOSK && window.TOUR_LITE && !startInEdit)
     },
     scenes: viewerScenes
   });

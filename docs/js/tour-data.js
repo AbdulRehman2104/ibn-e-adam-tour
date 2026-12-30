@@ -765,3 +765,7 @@ window.TOUR_DATA = {
 };
 
 window.TOUR_HD = {"cols":8,"rows":4,"w":1488,"h":992,"url":"hd/","v":"?v=628a882a","places":["1f-ac-lab","1f-admin-office","1f-bike-lab","1f-bike-repairing-lab","1f-electrician-lab","1f-electrician-plumber-labs","1f-entrance","1f-lift-lobby","1f-mobile-lab","1f-office","1f-plumber-lab","1f-reception-lounge","1f-stairs-grind","1f-vocational-corner","2f-auditorium","2f-boardroom","2f-central-lounge","2f-garden-lounge","2f-green-corridor","2f-lift-lobby","2f-lounge","2f-main-hall","2f-meeting-corner","2f-prayer-area","2f-reception","2f-sofa-lounge","2f-stairs-hustle","2f-training-hall","3f-activity-area","3f-activity-room","3f-blue-corner","3f-computer-lab","3f-garden-corner","3f-kids-lounge","3f-lift-lobby","3f-lobby","3f-meeting-pod","3f-office","3f-reception","3f-stairs-success","3f-step-seating","4f-boardroom","4f-boardroom-side","4f-computer-lab-1","4f-computer-lab-2","4f-computer-labs","4f-labs-corridor","4f-lift-lobby","4f-lounge","4f-think-corner","4f-work-booths","g-entrance-ramp","g-main-gate","g-saylani-entrance","g-stairs","g-stairs-tomorrow"]};
+if (window.TOUR_LITE) {
+  Object.assign(window.TOUR_HD, { cols: 4, rows: 2, url: 'phone/hd/', ext: '.webp' });
+  TOUR_DATA.parks.forEach(function (p) { p.scenes.forEach(function (s) { s.image = 'phone/' + s.image; if (s.thumb) s.thumb = 'phone/' + s.thumb; }); });
+}

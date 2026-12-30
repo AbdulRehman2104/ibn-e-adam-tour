@@ -7,6 +7,11 @@
   <title>Ibn-e-Adam IT Park — Virtual Tour</title>
   <meta name="description" content="360° virtual tour of Saylani IT, Ibn-e-Adam IT Park.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23071a38'/%3E%3Cpath d='M16 6l10 5-10 5-10-5z' fill='%23fff'/%3E%3Cpath d='M6 16l10 5 10-5M6 21l10 5 10-5' fill='none' stroke='%232076ee' stroke-width='2.5'/%3E%3C/svg%3E">
+  <script>
+    // Phones get the light version: smaller photos, a simpler 3D building and flat buttons. (?lite=1 and ?lite=0 are for testing.)
+    window.TOUR_LITE = /[?&]lite=\d/.test(location.search) ? /[?&]lite=1/.test(location.search) :
+      (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) && Math.min(screen.width, screen.height) < 900;
+  </script>
   <!-- build:css -->
 </head>
 <body>

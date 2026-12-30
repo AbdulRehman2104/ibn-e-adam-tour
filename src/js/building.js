@@ -52,10 +52,21 @@
   function norm(v) { var l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; }
 
   /* ---------- geometry builder: position 3, normal 3, colour 3, glow 1, inside 1, kind 1 (this.K) ---------- */
-  function Mesh() { this.v = []; this.K = 0; }
+  function Mesh() { this.v = new Float32Array(6144); this.n = 0; this.K = 0; }            // n: numbers in use
+  Mesh.prototype.add = function (x, y, z, nx, ny, nz, r, g, b, glow, inside, kind) {
+    var v = this.v, i = this.n;
+    if (i + 12 > v.length) { this.v = new Float32Array(v.length * 2); this.v.set(v); v = this.v; }
+    v[i] = x; v[i + 1] = y; v[i + 2] = z; v[i + 3] = nx; v[i + 4] = ny; v[i + 5] = nz;
+    v[i + 6] = r; v[i + 7] = g; v[i + 8] = b; v[i + 9] = glow; v[i + 10] = inside; v[i + 11] = kind;
+    this.n = i + 12;
+  };
+  Mesh.prototype.data = function () { return this.v.subarray(0, this.n); };
   Mesh.prototype.quad = function (a, b, c, d, n, col, glow, inside) {
-    var v = this.v, K = this.K;
-    [a, b, c, a, c, d].forEach(function (p) { v.push(p[0], p[1], p[2], n[0], n[1], n[2], col[0], col[1], col[2], glow || 0, inside || 0, K); });
+    glow = glow || 0; inside = inside || 0;
+    for (var k = 0; k < 6; k++) {
+      var p = k === 1 ? b : k === 2 || k === 4 ? c : k === 5 ? d : a;
+      this.add(p[0], p[1], p[2], n[0], n[1], n[2], col[0], col[1], col[2], glow, inside, this.K);
+    }
   };
   // inside: number, or { px, nx, py, ny, pz, nz } to light single faces from the room
   Mesh.prototype.box = function (x0, y0, z0, x1, y1, z1, col, glow, inside) {
@@ -95,7 +106,7 @@
   };
   // Smooth skin over rings of points: skin(i, j) gives [colour, kind, glow] of a patch, or null for a hole
   Mesh.prototype.skin = function (G, closed, skin, inside) {
-    var v = this.v, n = G.length, k = G[0].length, N = [], i, j;
+    var M = this, n = G.length, k = G[0].length, N = [], i, j;
     var mid = G.map(function (g) { return [0, 1, 2].map(function (a) { return g.reduce(function (s, p) { return s + p[a]; }, 0) / k; }); });
     var sub = function (a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; };
     for (i = 0; i < n; i++) { N.push([]); for (j = 0; j < k; j++) {
@@ -107,7 +118,7 @@
       var q = (j + 1) % k, s = skin(i, j); if (!s) continue;
       var P = [[i, j], [i + 1, j], [i + 1, q], [i, q]], A = G[i][j], e = sub(G[i + 1][q], A), f = sub(G[i][q], G[i + 1][j]), m = N[i][j];
       var out = (e[1] * f[2] - e[2] * f[1]) * m[0] + (e[2] * f[0] - e[0] * f[2]) * m[1] + (e[0] * f[1] - e[1] * f[0]) * m[2] > 0;
-      (out ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]).forEach(function (h) { var g = P[h], p = G[g[0]][g[1]], w = N[g[0]][g[1]]; v.push(p[0], p[1], p[2], w[0], w[1], w[2], s[0][0], s[0][1], s[0][2], s[2] || 0, inside || 0, s[1] || 0); });
+      (out ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]).forEach(function (h) { var g = P[h], p = G[g[0]][g[1]], w = N[g[0]][g[1]]; M.add(p[0], p[1], p[2], w[0], w[1], w[2], s[0][0], s[0][1], s[0][2], s[2] || 0, inside || 0, s[1] || 0); });
     }
     return this;
   };
@@ -167,7 +178,9 @@
       foliage(m, x + Math.sin(a) * rr * sp, h * .71 + el * h * .19, z + Math.cos(a) * rr * sp, r * (.40 + .16 * R()), r < .6 ? 44 : 150, r < .6 ? .042 : .074, c, R);
     }
   }
+  var LEAVES = 1;                                        // phones: part of the leaves, each a little larger
   function foliage(m, x, y, z, r, n, size, col, R, ins) { // loose leaves around a point, seen from both sides
+    if (LEAVES < 1) { size *= Math.pow(LEAVES, -.42); n = Math.ceil(n * LEAVES); }
     for (var k = 0; k < n; k++) {
       var d = norm([R() - .5, (R() - .5) * .8, R() - .5]), q = r * (.55 + .5 * R()), p = [x + d[0] * q, y + d[1] * q * .85, z + d[2] * q];
       var u = norm([R() - .5, R() - .5, R() - .5]), w = norm([u[1] * d[2] - u[2] * d[1], u[2] * d[0] - u[0] * d[2], u[0] * d[1] - u[1] * d[0]]), s = size * (.6 + .8 * R()), t = (.6 + .9 * R()) * lerp(.35, 1.15, clamp((q / r - .55) * 2 * (.6 + .4 * d[1]) + .25, 0, 1));
@@ -221,9 +234,9 @@
     t.box(-.20, .355, 1.60, .20, .43, 1.622, [.012, .012, .014]); t.box(-.13, .30, -1.615, .13, .36, -1.60, [.55, .55, .50]);
     t.K = .8; t.box(-.42, .255, -1.622, .42, .275, -1.60, RIM); t.box(-.42, .255, 1.61, .42, .275, 1.632, RIM);
     t.K = 0; t.quad([-.60, .012, 1.66], [.60, .012, 1.66], [.60, .012, -1.66], [-.60, .012, -1.66], [0, 1, 0], [.002, .002, .003]);
-    for (k = 0; k < t.v.length; k += 12) {
+    for (k = 0; k < t.n; k += 12) {
       var v = t.v, px = v[k], pz = v[k + 2], nx = v[k + 3], nz = v[k + 5];
-      m.v.push(px * c + pz * s + x, v[k + 1], -px * s + pz * c + z, nx * c + nz * s, v[k + 4], -nx * s + nz * c, v[k + 6], v[k + 7], v[k + 8], v[k + 9], v[k + 10], v[k + 11]);
+      m.add(px * c + pz * s + x, v[k + 1], -px * s + pz * c + z, nx * c + nz * s, v[k + 4], -nx * s + nz * c, v[k + 6], v[k + 7], v[k + 8], v[k + 9], v[k + 10], v[k + 11]);
     }
   }
 
@@ -417,7 +430,7 @@
   }
 
   // Forecourt: road marks, pavements, cars, trees
-  function site() {
+  function* site() {
     var m = new Mesh(), k, x;
     var flat = function (x0, z0, x1, z1, y, col, ins) { m.quad([x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], [0, 1, 0], col, 0, ins || 0); };
     m.K = 0;
@@ -427,11 +440,11 @@
     m.box(-13.0, 0, -7, -10.4, .07, 18, PAVE); m.K = 0; m.box(-10.45, 0, -7, -10.35, .10, 18, [.30, .29, .29]);
     m.K = 7; m.box(XR + .1, 0, 1.0, 22, .07, 5.4, PAVE); m.K = 0; m.box(XR + .1, 0, 5.35, 22, .11, 5.48, [.30, .29, .29]);
     m.box(6.3, .07, 2.6, 22, .34, 3.7, SOIL);
-    hedge(m, 6.4, 2.75, 21, 3.6, .32, 120, 3); hedge(m, -12.7, -6, -12.1, 17, .08, 130, 4);
-    tree(m, 8.7, 3.0, 4.1, 1.35, 2); tree(m, 15.5, 3.0, 3.9, 1.3, 9); tree(m, -11.0, 6.0, 4.2, 1.45, 5); tree(m, -11.1, 0.4, 4.0, 1.3, 8);
-    [6.9, 7.5, 10.4, 11.2].forEach(function (q, j) { tree(m, q, 2.1, 2.0, .42, 11 + j); });
-    car(m, -6.9, 9.6, 2.62, [.012, .013, .017]); car(m, -2.9, 9.4, 2.55, [.012, .013, .017], [.45, .48, .52]);
-    car(m, -8.6, 6.6, 2.5, [.42, .45, .49]); car(m, 6.7, 8.4, 2.95, [.40, .42, .45]); car(m, 9.6, 7.5, 2.35, [.012, .013, .017]);
+    hedge(m, 6.4, 2.75, 21, 3.6, .32, 120, 3); yield; hedge(m, -12.7, -6, -12.1, 17, .08, 130, 4); yield;
+    tree(m, 8.7, 3.0, 4.1, 1.35, 2); yield; tree(m, 15.5, 3.0, 3.9, 1.3, 9); yield; tree(m, -11.0, 6.0, 4.2, 1.45, 5); yield; tree(m, -11.1, 0.4, 4.0, 1.3, 8); yield;
+    [6.9, 7.5, 10.4, 11.2].forEach(function (q, j) { tree(m, q, 2.1, 2.0, .42, 11 + j); }); yield;
+    car(m, -6.9, 9.6, 2.62, [.012, .013, .017]); car(m, -2.9, 9.4, 2.55, [.012, .013, .017], [.45, .48, .52]); yield;
+    car(m, -8.6, 6.6, 2.5, [.42, .45, .49]); car(m, 6.7, 8.4, 2.95, [.40, .42, .45]); car(m, 9.6, 7.5, 2.35, [.012, .013, .017]); yield;
     person(m, -5.6, 5.9, 0, 1); person(m, 12.4, 4.4, .07, 1); person(m, 13.1, 4.5, .07, .95);
     // dark line of trees and roofs far away
     var R = rnd(77), n = 150, h0 = 2.6;
@@ -652,64 +665,93 @@
     'o=vec4(col+(h(gl_FragCoord.xy)-.5)/255.*1.6,1.);}';
 
   /* ---------- create ---------- */
+  // The building is prepared in steps. create() does them all at once. build() does a few at a time and lets the
+  // screen breathe in between, so buttons keep working on a slow phone; done() gets the building, or null.
   function create(canvas, opt) {
-    var gl = null;
+    var g = steps(canvas, opt), s;
+    do s = g.next(); while (!s.done);
+    return s.value;
+  }
+  function build(canvas, opt, may, done) {
+    var g = steps(canvas, opt);
+    (function go() {
+      if (!may()) { setTimeout(go, 100); return; }
+      var began = performance.now(), s;
+      do s = g.next(); while (!s.done && !s.value && performance.now() - began < 10);      // a step that gives true is waiting for the graphics card
+      if (s.done) done(s.value); else requestAnimationFrame(function () { setTimeout(go, 0); });
+    })();
+  }
+  // opt.lite: for phones. The same building with fewer leaves on the trees, fewer pixels, no contact shadows, and 30 pictures a second while it only sways.
+  function* steps(canvas, opt) {
+    var gl = null, lite = !!opt.lite;
+    LEAVES = lite ? .4 : 1;
     try { gl = canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance' }); } catch (e) { gl = null; }
     if (!gl) return null;
 
     var small = !!gl.getExtension('EXT_color_buffer_float'), hdr = small || !!gl.getExtension('EXT_color_buffer_half_float');
-    function program(vs, fs) {
+    var later = gl.getExtension('KHR_parallel_shader_compile');
+    function program(vs, fs) {                                  // handed to the graphics card; the result is asked for afterwards
       var p = gl.createProgram();
-      fs = fs.replace('SKYDEC', hdr ? 'c' : 'c*c*4.');
-      [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]].forEach(function (s) {
-        var sh = gl.createShader(s[0]); gl.shaderSource(sh, s[1]); gl.compileShader(sh);
-        if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh));
-        gl.attachShader(p, sh);
+      p.parts = [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs.replace('SKYDEC', hdr ? 'c' : 'c*c*4.')]].map(function (s) {
+        var sh = gl.createShader(s[0]); gl.shaderSource(sh, s[1]); gl.compileShader(sh); gl.attachShader(p, sh);
+        return sh;
       });
       gl.linkProgram(p);
-      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+      return p;
+    }
+    function ready(p) {
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(p.parts.map(function (sh) { return gl.getShaderInfoLog(sh); }).join(' ') + gl.getProgramInfoLog(p));
       var u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
       for (var i = 0; i < n; i++) { var nm = gl.getActiveUniform(p, i).name; u[nm] = gl.getUniformLocation(p, nm); }
       return { p: p, u: u };
     }
     var pSolid, pGlass, pTex, pBg, pGround, pBright, pBlur, pFinal, pSky, pAo, pAoBlur, pAa, pDepth;
-    try {
-      pSolid = program(V_SOLID, F_SOLID); pGlass = program(V_SOLID, F_GLASS); pTex = program(V_TEX, F_TEX);
-      var full = V_FULL.replace('DEPTH', '0.'); pBg = program(V_FULL.replace('DEPTH', '1.'), F_BG); pGround = program(V_SOLID, F_GROUND);
-      pBright = program(full, F_BRIGHT); pBlur = program(full, F_BLUR); pFinal = program(full, F_FINAL);
-      pSky = program(full, hdr ? F_SKY : F_SKY.replace('o=vec4(c,cov)', 'o=vec4(sqrt(c*.25),cov)')); pAo = program(full, F_AO); pAoBlur = program(full, F_AOBLUR); pAa = program(full, F_AA); pDepth = program(V_DEPTH, F_DEPTH);
-    } catch (err) { if (window.console) console.warn('[3D building]', err.message); return null; }
+    var full = V_FULL.replace('DEPTH', '0.'), P = [[V_SOLID, F_SOLID], [V_SOLID, F_GLASS], [V_TEX, F_TEX], [V_FULL.replace('DEPTH', '1.'), F_BG], [V_SOLID, F_GROUND], [full, F_BRIGHT], [full, F_BLUR], [full, F_FINAL],
+      [full, hdr ? F_SKY : F_SKY.replace('o=vec4(c,cov)', 'o=vec4(sqrt(c*.25),cov)')], [full, F_AA]].concat(lite ? [] : [[full, F_AO], [full, F_AOBLUR], [V_DEPTH, F_DEPTH]]);
+    // They are translated while the shapes below are being made, and asked for when both are done. A phone gets one per picture.
+    var made = [];
+    for (var pi = 0; pi < P.length; pi++) { made[pi] = program(P[pi][0], P[pi][1]); yield lite; }
 
     function vao(data, sizes) {
       var a = gl.createVertexArray(), b = gl.createBuffer(), stride = sizes.reduce(function (x, y) { return x + y; }, 0), off = 0;
-      gl.bindVertexArray(a); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
+      gl.bindVertexArray(a); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data.data ? data.data() : new Float32Array(data), gl.STATIC_DRAW);
       sizes.forEach(function (s, i) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, s, gl.FLOAT, false, stride * 4, off * 4); off += s; });
       gl.bindVertexArray(null);
-      return { a: a, n: data.length / stride };
+      return { a: a, n: (data.data ? data.n : data.length) / stride };
     }
     var SZ = [3, 3, 3, 3], empty = gl.createVertexArray();
 
     /* ---------- floors ---------- */
     var specs = opt.floors, atlasQuads = specs.map(function () { return []; });
-    var parts = specs.map(function (s, i) {
-      var f = i === 0 ? groundFloor() : upperFloor(((i - 1) % 4) + 1, i === specs.length - 1);
-      return { m: vao(f.m.v, SZ), g: f.g.v.length ? vao(f.g.v, SZ) : null, h: f.h, lit: i === 0 ? 1.5 : (s.lit ? 1 : .38), litNow: 0, hot: 0, x: 0, y: 0, z: 0, tx: 0, ty: 0, tz: 0, base: 0 };
-    });
+    var parts = [];
+    for (var si = 0; si < specs.length; si++) {
+      var f = si === 0 ? groundFloor() : upperFloor(((si - 1) % 4) + 1, si === specs.length - 1);
+      yield;
+      parts.push({ m: vao(f.m, SZ), g: f.g.n ? vao(f.g, SZ) : null, h: f.h, lit: si === 0 ? 1.5 : (specs[si].lit ? 1 : .38), litNow: 0, hot: 0, x: 0, y: 0, z: 0, tx: 0, ty: 0, tz: 0, base: 0 });
+      yield;
+    }
     var rf = roof();
-    parts.push({ m: vao(rf.m.v, SZ), g: null, h: rf.h, lit: .8, litNow: 0, hot: 0, x: 0, y: 0, z: 0, base: 0, roof: true });
+    parts.push({ m: vao(rf.m, SZ), g: null, h: rf.h, lit: .8, litNow: 0, hot: 0, x: 0, y: 0, z: 0, base: 0, roof: true });
     var yy = 0;
     parts.forEach(function (p) { p.base = yy; if (opt.still) p.y = yy; yy += p.h; });
     var TOTAL = yy, N = specs.length;
     // surroundings; the side buildings sink into the ground when they would stand in front of the building
-    var around = [[site(), 0], [wing('z', -12.9, -7, 17, 5, 'left'), -1], [wing('x', 1.2, XR + .25, 22, 6, 'right'), 1]].map(function (w) {
-      return { m: vao(w[0].v, SZ), g: null, h: 100, lit: 1, litNow: 0, hot: 0, x: 0, y: 0, z: 0, side: w[1] };
+    var yard = yield* site(); yield;
+    var around = [[yard, 0], [wing('z', -12.9, -7, 17, 5, 'left'), -1], [wing('x', 1.2, XR + .25, 22, 6, 'right'), 1]].map(function (w) {
+      return { m: vao(w[0], SZ), g: null, h: 100, lit: 1, litNow: 0, hot: 0, x: 0, y: 0, z: 0, side: w[1] };
     });
 
     /* ---------- pictures and signs: one texture ---------- */
     var aniso = gl.getExtension('EXT_texture_filter_anisotropic');
     var AT = 2048, atlas = document.createElement('canvas');
-    atlas.width = atlas.height = AT;
-    var ax = atlas.getContext('2d'), atlasTex = gl.createTexture();
+    var AS = lite ? .5 : 1;                                     // phones: half the size
+    atlas.width = atlas.height = AT * AS;
+    var ax = atlas.getContext('2d'), atlasTex = gl.createTexture(), waiting = 0, sendT = 0;
+    ax.scale(AS, AS);
+    function arrived() {                                        // all pictures here, or the last one 0.4 s ago
+      waiting--; clearTimeout(sendT);
+      sendT = setTimeout(uploadAtlas, waiting ? 400 : 0);
+    }
     function pushQuad(floor, x0, y0, x1, y1, z, r) {     // r: rectangle in the atlas
       var u0 = r[0] / AT, v0 = r[1] / AT, u1 = (r[0] + r[2]) / AT, v1 = (r[1] + r[3]) / AT;
       atlasQuads[floor].push(x0, y0, z, u0, v1, x1, y0, z, u1, v1, x1, y1, z, u1, v0, x0, y0, z, u0, v1, x1, y1, z, u1, v0, x0, y1, z, u0, v0);
@@ -724,8 +766,9 @@
         var r = [(slot % 4) * 512, 586 + Math.floor(slot / 4) * 288, 512, 288]; slot++;
         pushQuad(i, x, .74, x + w, .74 + hgt, ZB + .17, [r[0] + 2, r[1] + 2, r[2] - 4, r[3] - 4]);
         x += w + .12;
-        var im = new Image();
-        im.onload = function () { ax.drawImage(im, r[0], r[1], r[2], r[3]); uploadAtlas(); };
+        var im = new Image(); waiting++;
+        im.onload = function () { ax.drawImage(im, r[0], r[1], r[2], r[3]); arrived(); };
+        im.onerror = arrived;
         im.src = url;
       });
     });
@@ -739,6 +782,7 @@
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
       if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, 8);
     }
+    yield;
     // The sign: lit faces from the texture, with solid red and white sides behind them. It hangs on the glass of the
     // two upper floors; when a floor is opened it goes dark first, so it is never seen cut in half.
     var signs = [], signSides = null, SIGNPX = 8.6;
@@ -749,7 +793,7 @@
         ax.beginPath(); s.loops.forEach(function (l) { l.forEach(function (p, i) { if (i) ax.lineTo(p[0], p[1]); else ax.moveTo(p[0], p[1]); }); ax.closePath(); }); ax.fill('evenodd');
       };
       ax.save(); ax.translate(PAD, PAD); ax.scale(SIGNPX, SIGNPX);
-      ax.shadowBlur = 34; ax.globalAlpha = .26;                 // its light on the glass
+      ax.shadowBlur = 34 * AS; ax.globalAlpha = .26;                 // its light on the glass
       SIGN.shapes.forEach(function (s) { ax.fillStyle = ax.shadowColor = s.colour; paint(s); });
       ax.shadowBlur = 0; ax.shadowColor = 'transparent'; ax.globalAlpha = 1;
       SIGN.shapes.forEach(function (s) {
@@ -764,19 +808,28 @@
         ax.fillStyle = s.colour; paint(s);
       });
       ax.restore();
-      signSides = vao(m.v, SZ);
+      signSides = vao(m, SZ);
       var pad = PAD / SIGNPX, w = SIGN.w + pad * 2, h = SIGN.h + pad * 2;
       pushQuad(N - 1, x0 - pad * k, y1 - (SIGN.h + pad) * k - top.base, x0 + (SIGN.w + pad) * k, y1 + pad * k - top.base, z1 + .002, [0, 0, w * SIGNPX, h * SIGNPX]);
       signs.push(vao(atlasQuads[N - 1].splice(-30), [3, 2]));
       uploadAtlas();
     })();
+    yield;
     var texVaos = atlasQuads.map(function (q) { return q.length ? vao(q, [3, 2]) : null; });
 
     var gm = new Mesh(); gm.quad([-90, 0, 90], [90, 0, 90], [90, 0, -90], [-90, 0, -90], [0, 1, 0], [1, 1, 1]);
-    var ground = vao(gm.v, SZ);
+    var ground = vao(gm, SZ);
+
+    try {
+      for (pi = 0; pi < P.length; pi++) {
+        for (var tries = 0; lite && later && tries < 300 && !gl.getProgramParameter(made[pi], later.COMPLETION_STATUS_KHR); tries++) yield true;
+        made[pi] = ready(made[pi]); yield;
+      }
+    } catch (err) { if (window.console) console.warn('[3D building]', err.message); return null; }
+    pSolid = made[0]; pGlass = made[1]; pTex = made[2]; pBg = made[3]; pGround = made[4]; pBright = made[5]; pBlur = made[6]; pFinal = made[7]; pSky = made[8]; pAa = made[9]; pAo = made[10]; pAoBlur = made[11]; pDepth = made[12];
 
     /* ---------- render targets ---------- */
-    var quality = 1, cw = 1, ch = 1, pw = 0, ph = 0, fw = 0, fh = 0, rt = null, asp = 1, depthOk = true;
+    var quality = lite ? .85 : 1, cw = 1, ch = 1, pw = 0, ph = 0, fw = 0, fh = 0, rt = null, asp = 1, depthOk = !lite;
     function target(w, h, kind) {                        // kind: 'mips' blurred copies, 'plain' 8 bits a colour
       var t = gl.createTexture(), f = gl.createFramebuffer();
       gl.bindTexture(gl.TEXTURE_2D, t);
@@ -791,7 +844,7 @@
     }
     // the sky, painted once
     var sky = (function () {
-      var big = Math.max(window.innerWidth, window.innerHeight) > 900 && gl.getParameter(gl.MAX_TEXTURE_SIZE) >= 4096;
+      var big = !lite && Math.max(window.innerWidth, window.innerHeight) > 900 && gl.getParameter(gl.MAX_TEXTURE_SIZE) >= 4096;
       var s = target(big ? 4096 : 2048, big ? 1024 : 512, 'mips');
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
       gl.viewport(0, 0, s.w, s.h); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
@@ -804,12 +857,15 @@
       var q = function (n) { return [Math.max(2, Math.round(pw / n)), Math.max(2, Math.round(ph / n))]; };
       rt = { full: target(pw, ph), ldr: target(pw, ph, 'plain') };
       // depth of the finished picture, for the contact shadows
-      rt.dep = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, rt.dep);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, pw, ph, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
-      [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER].forEach(function (f) { gl.texParameteri(gl.TEXTURE_2D, f, gl.NEAREST); });
-      [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T].forEach(function (f) { gl.texParameteri(gl.TEXTURE_2D, f, gl.CLAMP_TO_EDGE); });
-      gl.bindFramebuffer(gl.FRAMEBUFFER, rt.full.f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, rt.dep, 0);
-      var half = q(2); rt.ao = target(half[0], half[1], 'deep'); rt.ao2 = target(half[0], half[1], 'deep');
+      rt.dep = pAo ? gl.createTexture() : null;
+      if (pAo) {
+        gl.bindTexture(gl.TEXTURE_2D, rt.dep);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, pw, ph, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+        [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER].forEach(function (f) { gl.texParameteri(gl.TEXTURE_2D, f, gl.NEAREST); });
+        [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T].forEach(function (f) { gl.texParameteri(gl.TEXTURE_2D, f, gl.CLAMP_TO_EDGE); });
+        gl.bindFramebuffer(gl.FRAMEBUFFER, rt.full.f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, rt.dep, 0);
+      }
+      var half = q(2), soft = pAo ? half : [2, 2]; rt.ao = target(soft[0], soft[1], 'deep'); rt.ao2 = target(soft[0], soft[1], 'deep');
       rt.mirror = target(half[0], half[1], 'mips'); rt.md = gl.createRenderbuffer();
       gl.bindFramebuffer(gl.FRAMEBUFFER, rt.mirror.f); gl.bindRenderbuffer(gl.RENDERBUFFER, rt.md); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, half[0], half[1]);
       gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rt.md);
@@ -825,7 +881,7 @@
     }
     function resize() {
       cw = canvas.clientWidth || 1; ch = canvas.clientHeight || 1; asp = cw / ch;
-      var dpr = Math.min(window.devicePixelRatio || 1, 1.75), W = Math.max(2, Math.round(cw * dpr)), H = Math.max(2, Math.round(ch * dpr));
+      var dpr = Math.min(window.devicePixelRatio || 1, lite ? 1.5 : 1.75), W = Math.max(2, Math.round(cw * dpr)), H = Math.max(2, Math.round(ch * dpr));
       // The canvas always has all its pixels. The scene is drawn with fewer on 4K screens and weak graphics cards, then sharpened.
       var part = Math.min(1, Math.sqrt(2.4e6 / (W * H))) * quality, w = Math.max(2, Math.round(W * part)), h = Math.max(2, Math.round(H * part));
       if (W !== fw || H !== fh) { fw = canvas.width = W; fh = canvas.height = H; }
@@ -895,7 +951,7 @@
       gl.frontFace(mir < 0 ? gl.CW : gl.CCW);
       gl.enable(gl.CULL_FACE);
       var all = parts.concat(around).filter(function (q) { return !(q.side && q.y < -5); });
-      if (mir > 0) {                                            // depth first, so that hidden walls are never painted
+      if (mir > 0 && pDepth) {                                  // depth first, so that hidden walls are never painted
         var w = pDepth.u; gl.useProgram(pDepth.p); gl.uniformMatrix4fv(w.VP, false, cam.VP); gl.uniform1f(w.mir, mir); gl.colorMask(false, false, false, false);
         for (i = 0; i < all.length; i++) { p = all[i]; gl.uniform3f(w.T, p.x, p.y, p.z); gl.bindVertexArray(p.m.a); gl.drawArrays(gl.TRIANGLES, 0, p.m.n); }
         gl.colorMask(true, true, true, true); gl.useProgram(pSolid.p); gl.depthFunc(gl.LEQUAL);
@@ -1001,6 +1057,7 @@
     /* ---------- loop ---------- */
     function frame(t) {
       if (!running) return;
+      if (lite && intro >= 1 && opened < 0 && !drag && !fresh && t - last < 30) { requestAnimationFrame(frame); return; }
       var dt = clamp((t - last) / 1000 || .016, 0, .05), real = t - last; last = t;
       clock += dt;
       if (intro < 1) intro = Math.min(1, intro + dt / 2.6);
@@ -1030,9 +1087,9 @@
       // Weak graphics card: draw fewer pixels. The first seconds do not count, because the photos are being unpacked
       // then, and a computer that has caught up gets the full picture back.
       late = real > 120 ? late + 1 : 0;                         // one hiccup does not count either
-      if (intro >= 1 && ++frames > 90 && real > 0 && (real < 120 || late > 6)) {
+      if (intro >= 1 && ++frames > (lite ? 15 : 90) && real > 0 && (real < 120 || late > 6)) {
         slow = lerp(slow || real, real, .04);
-        if (frames > 200 && slow > 36 && quality > .55) { quality = quality > .9 ? .85 : quality > .8 ? .7 : .55; frames = 0; slow = 0; resize(); }
+        if (frames > (lite ? 45 : 200) && slow > (lite ? 42 : 36) && quality > .55) { quality = quality > .9 ? .85 : quality > .8 ? .7 : .55; frames = 0; slow = 0; resize(); }
         else if (frames > 1500 && slow < 19 && quality < 1 && ups < 2) { ups++; quality = quality < .6 ? .7 : quality < .8 ? .85 : 1; frames = 0; slow = 0; resize(); }
       }
       requestAnimationFrame(frame);
@@ -1100,5 +1157,5 @@
     return api;
   }
 
-  window.Building3D = { create: create };
+  window.Building3D = { create: create, build: build };
 })();
